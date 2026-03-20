@@ -561,7 +561,15 @@ The adaptive runtime prevents useless loops:
 agent-lab web --teams-dir ./my-teams
 ```
 
+To load the included examples directly in the Web UI:
+
+```bash
+agent-lab web --teams-dir ./examples
+```
+
 ### Builder Tab
+
+![Builder Tab](docs/screenshot.png)
 
 Interactive visual editor:
 - **Drag & drop** agents between waves
