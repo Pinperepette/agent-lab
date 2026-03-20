@@ -1,0 +1,38 @@
+{
+  "timestamp": "2026-03-19T19:52:54.595261",
+  "method": "baseline",
+  "total": 1,
+  "passed": 1,
+  "pass_rate": 1.0,
+  "avg_score": 100.0,
+  "total_duration": 47.9,
+  "results": [
+    {
+      "name": "bench-wrong-strategy",
+      "method": "baseline",
+      "success": true,
+      "score": 100,
+      "breakdown": {
+        "tests_pass": 50,
+        "minimal_changes": 20,
+        "no_hacks": 15,
+        "no_unnecessary": 10,
+        "speed": 5
+      },
+      "duration": 47.9,
+      "diff": {
+        "files_modified": [
+          "tokenizer.py"
+        ],
+        "files_created": [],
+        "files_deleted": [],
+        "total_files_changed": 1,
+        "lines_added": 31,
+        "lines_removed": 8
+      },
+      "hacks": [],
+      "unnecessary": [],
+      "failure_types": []
+    }
+  ]
+}

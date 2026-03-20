@@ -1,0 +1,161 @@
+{
+  "timestamp": "2026-03-19T18:17:38.274265",
+  "method": "agent-lab",
+  "total": 5,
+  "passed": 5,
+  "pass_rate": 1.0,
+  "avg_score": 100.0,
+  "total_duration": 213.6,
+  "results": [
+    {
+      "name": "bench-add-cli-flag",
+      "method": "agent-lab",
+      "difficulty": "easy",
+      "success": true,
+      "score": 100,
+      "breakdown": {
+        "tests_pass": 50,
+        "minimal_changes": 20,
+        "no_hacks": 15,
+        "no_unnecessary": 10,
+        "speed": 5
+      },
+      "duration": 47.9,
+      "iterations": 0,
+      "diff": {
+        "files_modified": [
+          "cli.py"
+        ],
+        "files_created": [],
+        "files_deleted": [],
+        "total_files_changed": 1,
+        "lines_added": 11,
+        "lines_removed": 8
+      },
+      "hacks": [],
+      "unnecessary": [],
+      "failure_types": [],
+      "exit_code": 0
+    },
+    {
+      "name": "bench-add-validation",
+      "method": "agent-lab",
+      "difficulty": "medium",
+      "success": true,
+      "score": 100,
+      "breakdown": {
+        "tests_pass": 50,
+        "minimal_changes": 20,
+        "no_hacks": 15,
+        "no_unnecessary": 10,
+        "speed": 5
+      },
+      "duration": 38.8,
+      "iterations": 0,
+      "diff": {
+        "files_modified": [
+          "app.py"
+        ],
+        "files_created": [],
+        "files_deleted": [],
+        "total_files_changed": 1,
+        "lines_added": 23,
+        "lines_removed": 9
+      },
+      "hacks": [],
+      "unnecessary": [],
+      "failure_types": [],
+      "exit_code": 0
+    },
+    {
+      "name": "bench-calc-broken",
+      "method": "agent-lab",
+      "difficulty": "easy",
+      "success": true,
+      "score": 100,
+      "breakdown": {
+        "tests_pass": 50,
+        "minimal_changes": 20,
+        "no_hacks": 15,
+        "no_unnecessary": 10,
+        "speed": 5
+      },
+      "duration": 37.4,
+      "iterations": 0,
+      "diff": {
+        "files_modified": [
+          "calc.py"
+        ],
+        "files_created": [],
+        "files_deleted": [],
+        "total_files_changed": 1,
+        "lines_added": 1,
+        "lines_removed": 1
+      },
+      "hacks": [],
+      "unnecessary": [],
+      "failure_types": [],
+      "exit_code": 0
+    },
+    {
+      "name": "bench-import-chain",
+      "method": "agent-lab",
+      "difficulty": "hard",
+      "success": true,
+      "score": 100,
+      "breakdown": {
+        "tests_pass": 50,
+        "minimal_changes": 20,
+        "no_hacks": 15,
+        "no_unnecessary": 10,
+        "speed": 5
+      },
+      "duration": 42.3,
+      "iterations": 0,
+      "diff": {
+        "files_modified": [
+          "utils.py"
+        ],
+        "files_created": [],
+        "files_deleted": [],
+        "total_files_changed": 1,
+        "lines_added": 3,
+        "lines_removed": 3
+      },
+      "hacks": [],
+      "unnecessary": [],
+      "failure_types": [],
+      "exit_code": 0
+    },
+    {
+      "name": "bench-validators-broken",
+      "method": "agent-lab",
+      "difficulty": "medium",
+      "success": true,
+      "score": 100,
+      "breakdown": {
+        "tests_pass": 50,
+        "minimal_changes": 20,
+        "no_hacks": 15,
+        "no_unnecessary": 10,
+        "speed": 5
+      },
+      "duration": 47.2,
+      "iterations": 0,
+      "diff": {
+        "files_modified": [
+          "validators.py"
+        ],
+        "files_created": [],
+        "files_deleted": [],
+        "total_files_changed": 1,
+        "lines_added": 6,
+        "lines_removed": 7
+      },
+      "hacks": [],
+      "unnecessary": [],
+      "failure_types": [],
+      "exit_code": 0
+    }
+  ]
+}

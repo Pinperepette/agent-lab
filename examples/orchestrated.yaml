@@ -1,0 +1,26 @@
+name: "smart-team"
+task: "Analyze the agent-lab codebase and suggest 3 improvements, then implement the easiest one"
+work_dir: "."
+strategy: orchestrated
+orchestrator: coordinator
+
+agents:
+  - name: coordinator
+    role: "Coordinate the team. Analyze the task, decide which workers to call, review their output, and make decisions."
+    mode: code
+    model: sonnet
+
+  - name: analyst
+    role: "Analyze code structure, find patterns, identify issues and improvement opportunities"
+    mode: report
+    model: sonnet
+
+  - name: coder
+    role: "Write and edit code. Implement features, fix bugs, refactor"
+    mode: code
+    model: sonnet
+
+  - name: tester
+    role: "Write tests and verify that code works correctly"
+    mode: code
+    model: sonnet

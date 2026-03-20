@@ -1,0 +1,25 @@
+name: "code-review-team"
+task: "Review the codebase in the current directory for quality, security, and performance issues"
+work_dir: "."
+
+agents:
+  - name: security-checker
+    role: "Find security vulnerabilities: injection, auth issues, exposed secrets, OWASP top 10"
+    mode: report
+    model: sonnet
+
+  - name: performance-reviewer
+    role: "Identify performance bottlenecks: N+1 queries, memory leaks, inefficient algorithms"
+    mode: report
+    model: sonnet
+
+  - name: code-quality
+    role: "Check code quality: naming, structure, duplication, error handling, test coverage"
+    mode: report
+    model: sonnet
+
+  - name: fixer
+    role: "Fix the most critical issues found by the other agents"
+    mode: code
+    model: sonnet
+    depends_on: [security-checker, performance-reviewer, code-quality]

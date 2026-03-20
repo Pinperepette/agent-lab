@@ -1,0 +1,41 @@
+{
+  "timestamp": "2026-03-19T18:26:10.549147",
+  "method": "agent-lab",
+  "total": 1,
+  "passed": 1,
+  "pass_rate": 1.0,
+  "avg_score": 98.0,
+  "total_duration": 78.3,
+  "results": [
+    {
+      "name": "bench-smart-validation",
+      "method": "agent-lab",
+      "difficulty": "medium",
+      "success": true,
+      "score": 98,
+      "breakdown": {
+        "tests_pass": 50,
+        "minimal_changes": 20,
+        "no_hacks": 15,
+        "no_unnecessary": 10,
+        "speed": 3
+      },
+      "duration": 78.3,
+      "iterations": 0,
+      "diff": {
+        "files_modified": [
+          "app.py"
+        ],
+        "files_created": [],
+        "files_deleted": [],
+        "total_files_changed": 1,
+        "lines_added": 10,
+        "lines_removed": 2
+      },
+      "hacks": [],
+      "unnecessary": [],
+      "failure_types": [],
+      "exit_code": 0
+    }
+  ]
+}

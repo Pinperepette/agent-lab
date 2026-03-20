@@ -1,0 +1,21 @@
+name: "brainstorm-team"
+task: "Brainstorm ideas for a mobile app that helps people track daily habits"
+work_dir: "."
+
+agents:
+  - name: innovator
+    role: "Generate creative and unconventional ideas. Think outside the box."
+    mode: report
+    model: sonnet
+
+  - name: critic
+    role: "Challenge each idea. Find weaknesses, risks, and potential failures."
+    mode: report
+    model: sonnet
+    depends_on: [innovator]
+
+  - name: pragmatist
+    role: "Take the surviving ideas and outline a realistic MVP with tech stack recommendations."
+    mode: report
+    model: sonnet
+    depends_on: [critic]

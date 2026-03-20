@@ -1,0 +1,9 @@
+name: "quick-test"
+task: "Say hello and describe yourself in one sentence"
+work_dir: "."
+
+agents:
+  - name: greeter
+    role: "A friendly assistant that greets people"
+    model: haiku
+    effort: low

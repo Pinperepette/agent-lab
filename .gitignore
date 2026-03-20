@@ -1,0 +1,35 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+*.egg
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Agent Lab runtime
+.agent-lab-cache/
+.agent-lab-traces/
+.agent-lab-metrics/
+.agent-lab-history/
+.agent-lab.log
+
+# Testing
+.pytest_cache/
+htmlcov/
+.coverage
+

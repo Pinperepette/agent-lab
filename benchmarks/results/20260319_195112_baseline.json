@@ -1,0 +1,44 @@
+{
+  "timestamp": "2026-03-19T19:51:12.880523",
+  "method": "baseline",
+  "total": 1,
+  "passed": 1,
+  "pass_rate": 1.0,
+  "avg_score": 88.0,
+  "total_duration": 64.1,
+  "results": [
+    {
+      "name": "bench-partial-success",
+      "method": "baseline",
+      "success": true,
+      "score": 88,
+      "breakdown": {
+        "tests_pass": 50,
+        "minimal_changes": 15,
+        "no_hacks": 15,
+        "no_unnecessary": 5,
+        "speed": 3
+      },
+      "duration": 64.1,
+      "diff": {
+        "files_modified": [
+          "parser.py",
+          "test_parser.py"
+        ],
+        "files_created": [],
+        "files_deleted": [],
+        "total_files_changed": 2,
+        "lines_added": 19,
+        "lines_removed": 13
+      },
+      "hacks": [],
+      "unnecessary": [
+        {
+          "file": "test_parser.py",
+          "reason": "modified test file (tests define expected behavior)"
+        }
+      ],
+      "failure_types": []
+    }
+  ]
+}

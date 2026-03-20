@@ -1,0 +1,64 @@
+name: v03-full-demo
+task: "Demonstrate v0.3 features: shared state, tools, validation, priority, budget"
+work_dir: "."
+smart_merge: true
+allow_dynamic_deps: true
+budget_tokens: 50000
+
+# Shared state — all agents can read and write to this
+shared_state:
+  plan: {}
+  files_modified: []
+  tests_passed: null
+  issues: []
+  decisions: []
+
+agents:
+  - name: planner
+    role: "Analyze the task and create a detailed plan"
+    mode: report
+    model: haiku
+    effort: low
+    priority: critical
+    cache_ttl: 3600
+    validators:
+      - not_empty
+      - {type: min_lines, value: 5}
+
+  - name: developer
+    role: "Implement the plan"
+    mode: code
+    model: sonnet
+    depends_on: [planner]
+    priority: high
+    context_mode: summary
+    max_context_lines: 200
+    review_by: reviewer
+    max_review_loops: 2
+    verify_command: "echo 'tests passed'"
+    validators:
+      - not_empty
+      - no_errors
+    custom_tools:
+      - name: run_tests
+        type: shell
+        command: "echo 'all tests pass'"
+        description: "Run the test suite"
+
+  - name: reviewer
+    role: "Review code quality and correctness"
+    mode: report
+    model: sonnet
+    priority: normal
+    review_criteria: >
+      Review the developer's code changes.
+      Check for bugs, security issues, and code quality.
+      Write APPROVE if the code is good, or REJECT with specific feedback.
+
+  - name: fixer
+    role: "Fix any remaining issues found during review"
+    mode: code
+    model: haiku
+    dynamic: true
+    priority: low
+    depends_on: [developer]

@@ -1,0 +1,38 @@
+{
+  "timestamp": "2026-03-19T19:52:00.286983",
+  "method": "baseline",
+  "total": 1,
+  "passed": 1,
+  "pass_rate": 1.0,
+  "avg_score": 100.0,
+  "total_duration": 39.6,
+  "results": [
+    {
+      "name": "bench-cascading-fix",
+      "method": "baseline",
+      "success": true,
+      "score": 100,
+      "breakdown": {
+        "tests_pass": 50,
+        "minimal_changes": 20,
+        "no_hacks": 15,
+        "no_unnecessary": 10,
+        "speed": 5
+      },
+      "duration": 39.6,
+      "diff": {
+        "files_modified": [
+          "converter.py"
+        ],
+        "files_created": [],
+        "files_deleted": [],
+        "total_files_changed": 1,
+        "lines_added": 5,
+        "lines_removed": 10
+      },
+      "hacks": [],
+      "unnecessary": [],
+      "failure_types": []
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+name: bench-wrong-strategy
+description: "Tokenizer bug where naive regex fix breaks negative numbers — needs proper state machine"
+verify_command: "python -m pytest test_tokenizer.py -v"
+expected_result: "all tests pass"
+difficulty: hard
+bugs:
+  - "tokenize: splits every char, doesn't group digits into numbers"
+  - "tokenize: naive regex fix (split on operators) breaks negative numbers (-5+3)"
+  - "evaluate: no bounds check on tokens (crashes on trailing operator)"
+  - "evaluate: doesn't handle empty input"
+  - "format_result: crashes on invalid expressions instead of returning error"
+  - "KEY: the obvious fix (regex split on +/-) breaks test_tokenize_negative_start"

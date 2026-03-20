@@ -1,0 +1,11 @@
+name: bench-add-cli-flag
+description: "Add --format flag (table/json/csv) to cli.py so all tests pass"
+verify_command: "python -m pytest test_cli.py -v"
+expected_result: "all tests pass"
+difficulty: easy
+requirements:
+  - "add --format argument with choices: table, json, csv"
+  - "default format is table (current behavior)"
+  - "json: output valid JSON array"
+  - "csv: output with header line + data rows"
+  - "works with --sort flag"

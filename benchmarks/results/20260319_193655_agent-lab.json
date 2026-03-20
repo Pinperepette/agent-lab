@@ -1,0 +1,69 @@
+{
+  "timestamp": "2026-03-19T19:36:55.439772",
+  "method": "agent-lab",
+  "total": 2,
+  "passed": 2,
+  "pass_rate": 1.0,
+  "avg_score": 87.5,
+  "total_duration": 703.4,
+  "results": [
+    {
+      "name": "bench-hidden-dependency",
+      "method": "agent-lab",
+      "difficulty": "medium",
+      "success": true,
+      "score": 80,
+      "breakdown": {
+        "tests_pass": 50,
+        "minimal_changes": 0,
+        "no_hacks": 15,
+        "no_unnecessary": 10,
+        "speed": 5
+      },
+      "duration": 59.1,
+      "iterations": 0,
+      "diff": {
+        "files_modified": [],
+        "files_created": [],
+        "files_deleted": [],
+        "total_files_changed": 0,
+        "lines_added": 0,
+        "lines_removed": 0
+      },
+      "hacks": [],
+      "unnecessary": [],
+      "failure_types": [],
+      "exit_code": 0
+    },
+    {
+      "name": "bench-hidden-dependency",
+      "method": "agent-lab",
+      "difficulty": "medium",
+      "success": true,
+      "score": 95,
+      "breakdown": {
+        "tests_pass": 50,
+        "minimal_changes": 20,
+        "no_hacks": 15,
+        "no_unnecessary": 10,
+        "speed": 0
+      },
+      "duration": 644.3,
+      "iterations": 0,
+      "diff": {
+        "files_modified": [
+          "formatter.py"
+        ],
+        "files_created": [],
+        "files_deleted": [],
+        "total_files_changed": 1,
+        "lines_added": 2,
+        "lines_removed": 0
+      },
+      "hacks": [],
+      "unnecessary": [],
+      "failure_types": [],
+      "exit_code": 0
+    }
+  ]
+}

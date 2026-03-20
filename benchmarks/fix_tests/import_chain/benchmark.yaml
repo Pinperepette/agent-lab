@@ -1,0 +1,9 @@
+name: bench-import-chain
+description: "Fix bugs across 3 files (app.py, utils.py, db.py) so all tests pass"
+verify_command: "python -m pytest test_app.py -v"
+expected_result: "all tests pass"
+difficulty: hard
+bugs:
+  - "utils.format_name crashes on None first/last name"
+  - "utils.parse_config crashes on values containing = (too many values to unpack)"
+  - "db has users with None names that trigger crashes in utils"

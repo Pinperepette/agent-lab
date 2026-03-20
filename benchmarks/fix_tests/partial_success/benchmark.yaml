@@ -1,0 +1,12 @@
+name: bench-partial-success
+description: "6 bugs at increasing difficulty — baseline fixes easy ones, misses edge cases"
+verify_command: "python -m pytest test_parser.py -v"
+expected_result: "all tests pass"
+difficulty: hard
+bugs:
+  - "parse_line: doesn't strip whitespace from fields (easy)"
+  - "parse_data: doesn't skip empty lines (easy)"
+  - "parse_line: doesn't handle quoted fields with commas (medium)"
+  - "get_field: doesn't strip header whitespace on lookup (medium)"
+  - "summarize: doesn't convert string values to float (edge)"
+  - "summarize: crashes on rows missing the target field (edge)"

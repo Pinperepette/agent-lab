@@ -1,0 +1,42 @@
+{
+  "timestamp": "2026-03-19T18:24:02.268950",
+  "method": "agent-lab",
+  "total": 1,
+  "passed": 0,
+  "pass_rate": 0.0,
+  "avg_score": 30.0,
+  "total_duration": 31.9,
+  "results": [
+    {
+      "name": "bench-hidden-dependency",
+      "method": "agent-lab",
+      "difficulty": "medium",
+      "success": false,
+      "score": 30,
+      "breakdown": {
+        "tests_pass": 0,
+        "minimal_changes": 0,
+        "no_hacks": 15,
+        "no_unnecessary": 10,
+        "speed": 5
+      },
+      "duration": 31.9,
+      "iterations": 0,
+      "diff": {
+        "files_modified": [],
+        "files_created": [],
+        "files_deleted": [],
+        "total_files_changed": 0,
+        "lines_added": 0,
+        "lines_removed": 0
+      },
+      "hacks": [],
+      "unnecessary": [],
+      "failure_types": [
+        "null_reference",
+        "assertion_failure"
+      ],
+      "exit_code": 0
+    }
+  ]
+}

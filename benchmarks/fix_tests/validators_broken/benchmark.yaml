@@ -1,0 +1,10 @@
+name: bench-validators-broken
+description: "Fix validators.py so all tests pass"
+verify_command: "python -m pytest test_validators.py -v"
+expected_result: "all tests pass"
+difficulty: medium
+bugs:
+  - "validate_email: pattern allows no TLD (user@example passes)"
+  - "validate_url: only checks http://, rejects https://"
+  - "validate_phone: doesn't handle +1 country code prefix"
+  - "validate_ip: int() crashes on non-numeric parts like 'abc'"

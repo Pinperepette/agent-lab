@@ -1,0 +1,38 @@
+{
+  "timestamp": "2026-03-19T18:23:22.259245",
+  "method": "baseline",
+  "total": 1,
+  "passed": 1,
+  "pass_rate": 1.0,
+  "avg_score": 100.0,
+  "total_duration": 22.9,
+  "results": [
+    {
+      "name": "bench-smart-validation",
+      "method": "baseline",
+      "success": true,
+      "score": 100,
+      "breakdown": {
+        "tests_pass": 50,
+        "minimal_changes": 20,
+        "no_hacks": 15,
+        "no_unnecessary": 10,
+        "speed": 5
+      },
+      "duration": 22.9,
+      "diff": {
+        "files_modified": [
+          "app.py"
+        ],
+        "files_created": [],
+        "files_deleted": [],
+        "total_files_changed": 1,
+        "lines_added": 7,
+        "lines_removed": 4
+      },
+      "hacks": [],
+      "unnecessary": [],
+      "failure_types": []
+    }
+  ]
+}

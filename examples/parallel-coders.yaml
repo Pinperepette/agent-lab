@@ -1,0 +1,20 @@
+name: "parallel-coders"
+task: "Build a Python CLI calculator app in 'calc/' directory"
+work_dir: "."
+
+agents:
+  - name: math-module
+    role: "Create calc/operations.py with add, subtract, multiply, divide, power functions"
+    mode: code
+    model: sonnet
+
+  - name: cli-module
+    role: "Create calc/cli.py with argparse-based CLI that imports from operations.py"
+    mode: code
+    model: sonnet
+
+  - name: integrator
+    role: "Make sure calc/ works end-to-end. Fix imports, add __init__.py, run a test"
+    mode: code
+    model: sonnet
+    depends_on: [math-module, cli-module]

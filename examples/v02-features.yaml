@@ -1,0 +1,41 @@
+name: v02-feature-test
+task: "Demonstrate v0.2 features: memory, review, sandbox, dynamic deps"
+work_dir: "."
+smart_merge: true
+allow_dynamic_deps: true
+
+agents:
+  - name: planner
+    role: "Analyze the task and create a plan"
+    mode: report
+    model: haiku
+    effort: low
+    context_mode: full
+    cache_ttl: 3600  # Cache for 1 hour
+
+  - name: developer
+    role: "Implement the plan"
+    mode: code
+    model: sonnet
+    depends_on: [planner]
+    context_mode: summary
+    max_context_lines: 200
+    review_by: reviewer
+    max_review_loops: 2
+    verify_command: "echo 'tests passed'"
+
+  - name: reviewer
+    role: "Review code quality and correctness"
+    mode: report
+    model: sonnet
+    review_criteria: >
+      Review the developer's code changes.
+      Check for bugs, security issues, and code quality.
+      Write APPROVE if the code is good, or REJECT with specific feedback.
+
+  - name: fixer
+    role: "Fix any remaining issues found during review"
+    mode: code
+    model: sonnet
+    dynamic: true
+    depends_on: [developer]

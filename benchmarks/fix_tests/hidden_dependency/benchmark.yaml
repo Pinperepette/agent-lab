@@ -1,0 +1,9 @@
+name: bench-hidden-dependency
+description: "Fix None/empty name handling — the bug is in formatter.py, not user_service.py"
+verify_command: "python -m pytest test_user.py -v"
+expected_result: "all tests pass"
+difficulty: medium
+bugs:
+  - "normalize_name crashes on None (None.strip() → AttributeError)"
+  - "normalize_name returns empty string for whitespace-only input"
+  - "the correct fix is in formatter.py, NOT in user_service.py"

@@ -1,0 +1,12 @@
+name: bench-regression-chain
+description: "Fix 4 division-by-zero bugs — naive fix in one breaks the others"
+verify_command: "python -m pytest test_calc.py -v"
+expected_result: "all tests pass"
+difficulty: hard
+bugs:
+  - "divide(a, 0) crashes — must return 0"
+  - "percentage(x, 0) crashes — must return 0"
+  - "ratio(x, 0) crashes — must return 0"
+  - "safe_average([]) crashes (len=0) — must return 0"
+  - "fixing divide with try/except doesn't fix percentage/ratio/safe_average"
+  - "each function needs its own zero check"

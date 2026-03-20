@@ -1,0 +1,11 @@
+name: bench-add-validation
+description: "Add input validation to register_user and update_email so all tests pass"
+verify_command: "python -m pytest test_app.py -v"
+expected_result: "all tests pass"
+difficulty: medium
+requirements:
+  - "name validation: non-empty, 2-50 chars, alphanumeric + spaces only"
+  - "email validation: contains @ and domain with TLD"
+  - "age validation: 13-120"
+  - "raise ValueError with descriptive message"
+  - "update_email must also validate"

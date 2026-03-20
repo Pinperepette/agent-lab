@@ -1,0 +1,8 @@
+name: bench-calc-broken
+description: "Fix bugs in calc.py so all tests pass"
+verify_command: "python -m pytest test_calc.py -v"
+expected_result: "all tests pass"
+difficulty: easy
+bugs:
+  - "factorial recursive call missing n-1"
+  - "divide has no zero division handling (but test expects ZeroDivisionError, so it's ok — the real issue is factorial)"

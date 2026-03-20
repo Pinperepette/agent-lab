@@ -1,0 +1,27 @@
+name: "build-feature"
+task: "Create a Python module 'utils/validators.py' with email, URL, and phone number validation functions, plus tests in 'tests/test_validators.py'"
+work_dir: "."
+
+agents:
+  - name: architect
+    role: "Design the API: define function signatures, input/output types, edge cases to handle"
+    mode: report
+    model: sonnet
+
+  - name: developer
+    role: "Implement the validation functions based on the architect's design"
+    mode: code
+    model: sonnet
+    depends_on: [architect]
+
+  - name: tester
+    role: "Write comprehensive tests using pytest for all validation functions"
+    mode: code
+    model: sonnet
+    depends_on: [developer]
+
+  - name: reviewer
+    role: "Review the code, fix any issues, and ensure tests pass"
+    mode: code
+    model: sonnet
+    depends_on: [tester]

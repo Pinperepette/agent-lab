@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Agent Lab</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/dompurify@3/dist/purify.min.js"></script>
+</head>
+<body>
+    <header>
+        <h1>Agent Lab</h1>
+        <nav>
+            <button class="tab active" data-tab="builder">Builder</button>
+            <button class="tab" data-tab="runner">Run</button>
+            <button class="tab" data-tab="files">Files</button>
+        </nav>
+        <button id="theme-toggle" class="btn btn-sm btn-ghost" title="Toggle theme">&#9788;</button>
+    </header>
+
+    <main>
+        <!-- BUILDER TAB -->
+        <section id="tab-builder" class="tab-content active">
+            <div class="builder-top-bar">
+                <div class="builder-top-row">
+                    <div class="field-inline" style="min-width:140px">
+                        <label>Team</label>
+                        <input type="text" id="team-name" value="my-team" spellcheck="false" />
+                    </div>
+                    <div class="field-inline field-grow">
+                        <label>Goal</label>
+                        <input type="text" id="team-task" placeholder="Describe the overall goal..." spellcheck="true" lang="" />
+                    </div>
+                    <div class="field-inline" style="width:80px">
+                        <label>Dir</label>
+                        <input type="text" id="team-workdir" value="." spellcheck="false" />
+                    </div>
+                </div>
+                <div class="builder-top-row">
+                    <div class="field-inline">
+                        <label>Strategy</label>
+                        <select id="team-strategy">
+                            <option value="pipeline">Pipeline</option>
+                            <option value="orchestrated">Orchestrated</option>
+                            <option value="adaptive">Adaptive</option>
+                        </select>
+                    </div>
+                    <span id="strategy-help" class="strategy-help-text">Agents run in waves. Connect them to pass output between agents.</span>
+                    <label class="checkbox-inline" title="Allow agents to dynamically activate other agents via directives">
+                        <input type="checkbox" id="team-allow-dynamic"/> Dynamic deps
+                    </label>
+                    <label class="checkbox-inline" title="Use AI to resolve git merge conflicts automatically">
+                        <input type="checkbox" id="team-smart-merge"/> Smart merge
+                    </label>
+                    <div class="field-inline">
+                        <label>Perms</label>
+                        <select id="permission-mode">
+                            <option value="default">default</option>
+                            <option value="plan">plan</option>
+                            <option value="auto">auto</option>
+                            <option value="bypassPermissions">bypass</option>
+                        </select>
+                    </div>
+                    <div class="builder-top-actions">
+                        <button id="btn-validate" class="btn btn-sm">Validate</button>
+                        <button id="btn-dryrun" class="btn btn-sm">Dry Run</button>
+                        <button id="btn-save" class="btn btn-sm">Save</button>
+                        <button id="btn-run" class="btn btn-sm btn-primary">Run Team</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="builder-main">
+                <!-- Graph area -->
+                <div class="graph-area" id="graph-area">
+                    <div class="graph-toolbar">
+                        <button id="btn-add-agent" class="btn btn-sm">+ Agent</button>
+                        <button id="btn-add-wave" class="btn btn-sm">+ Wave</button>
+                        <button id="btn-graph-fit" class="btn btn-sm">Fit</button>
+                        <select id="template-select" class="btn btn-sm" style="cursor:pointer">
+                            <option value="">Templates...</option>
+                            <option value="code-review">Code Review</option>
+                            <option value="build-feature">Build Feature</option>
+                            <option value="brainstorm">Brainstorm</option>
+                            <option value="smart-team">Smart Team (Orchestrated)</option>
+                            <option value="adaptive-fix">Adaptive Fix</option>
+                            <option value="adaptive-build">Adaptive Build</option>
+                        </select>
+                        <span class="graph-hint" id="graph-hint">Drag agents between waves. Drag from port to port to connect.</span>
+                    </div>
+                    <div class="graph-canvas-wrap" id="graph-canvas-wrap">
+                        <svg id="graph-svg"></svg>
+                    </div>
+                </div>
+
+                <!-- Detail panel (shows when agent selected) -->
+                <div class="detail-panel" id="detail-panel">
+                    <div class="detail-header">
+                        <h3 id="detail-title">Select an agent</h3>
+                        <button class="btn-ghost" id="detail-close">&times;</button>
+                    </div>
+                    <div class="detail-body" id="detail-body">
+                        <p class="muted">Click an agent node in the graph to edit it.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- RUNNER TAB -->
+        <section id="tab-runner" class="tab-content">
+            <div id="run-status">
+                <div style="display:flex;justify-content:space-between;align-items:center">
+                    <div id="wave-progress" style="flex:1">
+                        <div class="empty-state">
+                            <div class="icon">&#9654;</div>
+                            <p>Build a team and hit Run to start</p>
+                        </div>
+                    </div>
+                    <div class="run-controls">
+                        <button id="btn-cancel" class="btn btn-sm btn-danger" style="display:none">Cancel</button>
+                        <button id="btn-copy" class="btn btn-sm" style="display:none">Copy</button>
+                        <button id="btn-export" class="btn btn-sm" style="display:none">Export JSON</button>
+                    </div>
+                </div>
+            </div>
+            <div id="run-output">
+                <div id="agent-tabs"></div>
+                <div id="run-panels">
+                    <div id="agent-output-area">
+                        <div id="output-content" class="markdown-output"></div>
+                    </div>
+                    <div id="state-panel" class="state-panel" style="display:none">
+                        <h4>Shared State</h4>
+                        <pre id="state-content" class="state-json"></pre>
+                        <h4>Goals</h4>
+                        <div id="goals-content"></div>
+                        <h4>Metrics</h4>
+                        <div id="metrics-content"></div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- FILES TAB -->
+        <section id="tab-files" class="tab-content">
+            <h3 class="section-title">Team Files</h3>
+            <div id="files-list">
+                <div class="empty-state">
+                    <div class="icon">&#128193;</div>
+                    <p>Loading team files...</p>
+                </div>
+            </div>
+            <h3 class="section-title" style="margin-top:24px">Run History</h3>
+            <div id="history-list">
+                <div class="empty-state">
+                    <div class="icon">&#128336;</div>
+                    <p>No runs yet</p>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <div id="toast-container"></div>
+
+    <script type="module" src="/static/js/app.js"></script>
+</body>
+</html>

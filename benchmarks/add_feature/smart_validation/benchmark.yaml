@@ -1,0 +1,11 @@
+name: bench-smart-validation
+description: "Add email + age validation to create_user — must handle all edge cases"
+verify_command: "python -m pytest test_app.py -v"
+expected_result: "all tests pass"
+difficulty: medium
+requirements:
+  - "email must contain @ and a domain with TLD (user@domain.tld)"
+  - "age must be > 0 and < 150"
+  - "raise ValueError on invalid input"
+  - "empty string email is invalid"
+  - "must validate BOTH fields, not just one"

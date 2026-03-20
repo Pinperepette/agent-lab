@@ -1,0 +1,86 @@
+name: adaptive-demo
+task: "Build a Python utility module with validation functions and tests"
+work_dir: "."
+strategy: adaptive
+
+# System agents control the runtime
+system_agents:
+  controller: controller
+  evaluator: evaluator
+  planner: planner
+
+# Goals — the runtime loops until these are ALL met
+goals:
+  - type: state_equals
+    key: tests_passed
+    value: true
+  - type: state_empty
+    key: issues
+  - type: command_succeeds
+    command: "echo 'placeholder test'"
+
+# Stop conditions — safety limits
+stop:
+  max_iterations: 5
+  max_duration: 600
+  max_consecutive_failures: 2
+
+budget_tokens: 100000
+
+# Shared state — single source of truth
+shared_state:
+  plan: {}
+  files_modified: []
+  tests_passed: null
+  issues: []
+  decisions: []
+  quality_assessment: null
+
+agents:
+  # ─── System agents ───
+
+  - name: controller
+    role: "Decide which agents to run next based on current state and goals"
+    mode: report
+    model: sonnet
+    effort: medium
+
+  - name: evaluator
+    role: "Assess overall quality, identify remaining issues"
+    mode: report
+    model: sonnet
+    effort: medium
+
+  - name: planner
+    role: "Create and update the execution plan based on progress"
+    mode: report
+    model: sonnet
+    effort: medium
+
+  # ─── Worker agents ───
+
+  - name: architect
+    role: "Design the module API: function signatures, types, edge cases"
+    mode: report
+    model: sonnet
+    priority: high
+
+  - name: developer
+    role: "Implement the validation functions"
+    mode: code
+    model: sonnet
+    verify_command: "echo 'tests ok'"
+    validators:
+      - not_empty
+      - no_errors
+
+  - name: tester
+    role: "Write comprehensive tests using pytest"
+    mode: code
+    model: sonnet
+
+  - name: fixer
+    role: "Fix issues found by evaluator or test failures"
+    mode: code
+    model: sonnet
+    priority: high

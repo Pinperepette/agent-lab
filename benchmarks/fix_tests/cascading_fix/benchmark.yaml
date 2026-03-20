@@ -1,0 +1,13 @@
+name: bench-cascading-fix
+description: "Chained conversion bugs — fixing C->F formula cascades to F->C, round-trip, and all Kelvin conversions"
+verify_command: "python -m pytest test_converter.py -v"
+expected_result: "all tests pass"
+difficulty: hard
+bugs:
+  - "celsius_to_fahrenheit: wrong formula (c*2+30 instead of c*9/5+32)"
+  - "fahrenheit_to_celsius: wrong formula (matches wrong c_to_f, so fixing one breaks the other)"
+  - "C->K and K->C: use 273 instead of 273.15"
+  - "F->K and K->F chain through C, so all 4 must be correct simultaneously"
+  - "batch_convert: no bug but depends on convert being correct"
+  - "format_temp: truncates to int instead of keeping 1 decimal"
+  - "KEY INSIGHT: fixing c_to_f breaks f_to_c round-trip until f_to_c is also fixed"
