@@ -2,7 +2,7 @@
 
 | Item | Value |
 |------|-------|
-| Stack | Python 3.9+, Click (CLI), FastAPI (optional web UI) |
+| Stack | Python 3.9+, Click (CLI), FastAPI (web UI), Requests/BS4 (internet tools) |
 | Build | `pip install -e .` |
 | Test | `pytest tests/ -v` |
 | Lint | not configured |
@@ -14,15 +14,47 @@
 pip install -e .              # Install (core)
 pip install -e ".[dev]"       # Install with test deps
 pip install -e ".[web]"       # Install with web UI deps
+pip install -e ".[internet]"  # Install with internet tools (requests, beautifulsoup4)
 pytest tests/ -v              # Run tests
 pytest tests/ -v --cov=agent_lab --cov-report=term-missing  # Tests with coverage
+agent-lab run <config.yaml>   # Run an agent team
+agent-lab manage <config.yaml> --goal "..." # Run with project manager
+agent-lab explore <config.yaml>             # Generate task ideas
+agent-lab web                               # Launch web UI
 ```
 
 ## Project Structure
 
 ```
-agent_lab/              # Main package (CLI, runtime, runner, scheduler, memory, validation, tracing)
-  web/                  # FastAPI web UI (app, API models, async runner, static assets)
+agent_lab/
+  cli.py                # Click CLI entry point
+  models.py             # Pydantic models (AgentDef, PipelineConfig, etc.)
+  runtime.py            # Sync adaptive runtime (CLI)
+  runtime_async.py      # Async adaptive runtime with streaming (web UI)
+  runner.py             # Agent execution (spawns Claude CLI)
+  scheduler.py          # Agent scheduling and ordering
+  manager.py            # Project management: goal decomposition, task routing, rollback
+  project.py            # Project/Task persistence models
+  explorer.py           # Creative idea generation (read-only proposals)
+  adapters.py           # Domain-specific task adapters (code, data, web, content)
+  web_tools.py          # Internet tools: search, fetch, scrape, API calls, download
+  web_tools_presets.py  # Pre-built web tool definitions for agents
+  tools.py              # Custom tool system for agents
+  awareness.py          # Post-run code analysis (git diff inspection, risk assessment)
+  goals.py              # Goal-driven execution (success/stop conditions)
+  state.py              # Shared structured state for agent pipelines
+  smart_merge.py        # AI-powered git conflict resolution
+  memory.py             # Agent memory system
+  metrics.py            # Metrics and tracing
+  trace.py              # Execution tracing
+  validation.py         # Config validation
+  display.py            # Rich terminal output
+  cache.py              # Caching layer
+  sandbox.py            # Sandboxed execution
+  directives.py         # Agent directives
+  invariants.py         # Runtime invariants
+  protocol.py           # Agent communication protocol
+  web/                  # FastAPI web UI (app, API, static assets, WebSocket streaming)
 benchmarks/             # Performance benchmarks
 examples/               # YAML config examples (simple, parallel, orchestrated, etc.)
 tests/                  # Pytest test suite
