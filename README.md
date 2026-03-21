@@ -843,9 +843,15 @@ Make sure you have web dependencies: `pip install -e ".[web]"`
 
 ---
 
-## Stargazers over time
+## Star History
 
-[![Star History Chart](https://api.star-history.com/svg?repos=Pinperepette/agent-lab&type=Date)](https://star-history.com/#Pinperepette/agent-lab&Date)
+<a href="https://www.star-history.com/?repos=Pinperepette%2Fagent-lab&type=date&legend=top-left">
+ <picture>
+   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/image?repos=Pinperepette/agent-lab&type=date&theme=dark&legend=top-left" />
+   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/image?repos=Pinperepette/agent-lab&type=date&legend=top-left" />
+   <img alt="Star History Chart" src="https://api.star-history.com/image?repos=Pinperepette/agent-lab&type=date&legend=top-left" />
+ </picture>
+</a>
 
 ## License
 
