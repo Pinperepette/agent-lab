@@ -26,38 +26,12 @@ agent-lab web                               # Launch web UI
 ## Project Structure
 
 ```
-agent_lab/
-  cli.py                # Click CLI entry point
-  models.py             # Pydantic models (AgentDef, PipelineConfig, etc.)
-  runtime.py            # Sync adaptive runtime (CLI)
-  runtime_async.py      # Async adaptive runtime with streaming (web UI)
-  runner.py             # Agent execution (spawns Claude CLI)
-  scheduler.py          # Agent scheduling and ordering
-  manager.py            # Project management: goal decomposition, task routing, rollback
-  project.py            # Project/Task persistence models
-  explorer.py           # Creative idea generation (read-only proposals)
-  adapters.py           # Domain-specific task adapters (code, data, web, content)
-  web_tools.py          # Internet tools: search, fetch, scrape, API calls, download
-  web_tools_presets.py  # Pre-built web tool definitions for agents
-  tools.py              # Custom tool system for agents
-  awareness.py          # Post-run code analysis (git diff inspection, risk assessment)
-  goals.py              # Goal-driven execution (success/stop conditions)
-  state.py              # Shared structured state for agent pipelines
-  smart_merge.py        # AI-powered git conflict resolution
-  memory.py             # Agent memory system
-  metrics.py            # Metrics and tracing
-  trace.py              # Execution tracing
-  validation.py         # Config validation
-  display.py            # Rich terminal output
-  cache.py              # Caching layer
-  sandbox.py            # Sandboxed execution
-  directives.py         # Agent directives
-  invariants.py         # Runtime invariants
-  protocol.py           # Agent communication protocol
+agent_lab/              # Main package (CLI, runtime, runner, scheduler, manager, tools, memory)
   web/                  # FastAPI web UI (app, API, static assets, WebSocket streaming)
 benchmarks/             # Performance benchmarks
 examples/               # YAML config examples (simple, parallel, orchestrated, etc.)
 tests/                  # Pytest test suite
+docs/                   # Architecture decisions, conventions, workflow
 ```
 
 Discover modules: `ls agent_lab/*.py`
@@ -78,6 +52,8 @@ def run(config_path: str, verbose: bool) -> None:
     """Run an agent team from a YAML config."""
     ...
 ```
+
+Full conventions: `docs/conventions.md`
 
 ## Testing
 
@@ -115,3 +91,11 @@ def run(config_path: str, verbose: bool) -> None:
 After every change:
 1. `pytest tests/ -v` (all pass)
 2. Verify no broken imports: `python -c "import agent_lab"`
+
+## References
+
+| File | Purpose |
+|------|---------|
+| `docs/conventions.md` | Project-specific code conventions and patterns |
+| `docs/workflow.md` | Full contribution workflow with exact commands |
+| `docs/decisions/` | Architecture decision records |
