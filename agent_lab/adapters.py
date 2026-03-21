@@ -298,7 +298,7 @@ class ContentAdapter(TaskAdapter):
         lower = criterion.lower()
 
         # "file README.md has at least 100 lines"
-        match = re.match(r'file\s+(\S+)\s+has\s+at\s+least\s+(\d+)\s+lines', lower)
+        match = re.match(r'file\s+(\S+)\s+has\s+at\s+least\s+(\d+)\s+lines', criterion, re.IGNORECASE)
         if match:
             fpath = Path(work_dir) / match.group(1)
             if fpath.exists():
