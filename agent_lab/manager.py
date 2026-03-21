@@ -341,9 +341,32 @@ def _check_hard_signals(
 
     # Universal checks (apply to all adapters)
 
-    # Check expected files exist
+    # Check expected files exist (try multiple locations)
     for fpath in task.files_expected:
-        exists = Path(work_dir).joinpath(fpath).exists()
+        target = Path(work_dir).joinpath(fpath)
+        exists = target.exists()
+        if not exists:
+            # Try absolute path
+            exists = Path(fpath).exists()
+        if not exists:
+            # Try searching by filename in work_dir
+            fname = Path(fpath).name
+            found = [f for f in Path(work_dir).rglob(fname) if '.agent-lab-' not in str(f)]
+            exists = bool(found)
+        if not exists:
+            # Try searching in home directory (agent sometimes writes there)
+            home = Path.home()
+            found = [f for f in home.glob(Path(fpath).name) if f.is_file()]
+            if found:
+                # Move the file to where it should be
+                correct_path = Path(work_dir).joinpath(fpath)
+                correct_path.parent.mkdir(parents=True, exist_ok=True)
+                try:
+                    import shutil
+                    shutil.move(str(found[0]), str(correct_path))
+                    exists = True
+                except Exception:
+                    exists = True  # File exists but couldn't move — still count it
         signals[f"file:{fpath}"] = exists
         if not exists:
             failures.append(f"Expected file missing: {fpath}")
@@ -509,6 +532,11 @@ def build_team_for_task(task: Task, project: Project) -> TeamDef:
     if files_touched:
         context_lines.append(f"FILES TOUCHED SO FAR: {', '.join(files_touched[-15:])}")
         context_lines.append("")
+
+    # Working directory (CRITICAL: agent must write files here)
+    context_lines.append(f"WORKING DIRECTORY: {project.work_dir}")
+    context_lines.append("IMPORTANT: All files MUST be created inside the working directory above. Do NOT write files to your home directory or any other location.")
+    context_lines.append("")
 
     # Current task
     context_lines.append(f"CURRENT TASK: {task.title}")

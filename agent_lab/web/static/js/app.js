@@ -225,6 +225,10 @@ window.viewProject = async function(name) {
         statusEl.style.border = `1px solid ${sc}`;
         statusEl.style.background = p.status === 'completed' ? 'var(--green-glow)' : p.status === 'failed' ? 'var(--red-glow)' : 'var(--yellow-glow)';
 
+        // Show "View Changes" button when project is done
+        const diffBtn = document.getElementById('btn-view-diff');
+        if (diffBtn) diffBtn.style.display = (p.status === 'completed' || p.status === 'failed') ? 'inline-block' : 'none';
+
         // Cost
         const costEl = document.getElementById('pd-cost');
         if (p.total_tokens > 0) {
@@ -274,6 +278,9 @@ function renderTimeline(tasks) {
         const metaParts = [duration, files, t.attempts > 1 ? `attempt ${t.attempts}` : ''].filter(Boolean);
         const meta = metaParts.length ? `<div class="tl-meta">${metaParts.join(' &middot; ')}</div>` : '';
 
+        const progress = t.status === 'running' ? '<div class="tl-progress"><div class="tl-progress-bar" style="width:30%;animation:progress-pulse 2s ease-in-out infinite"></div></div>' :
+            t.status === 'done' || t.status === 'failed' ? '<div class="tl-progress"><div class="tl-progress-bar"></div></div>' : '';
+
         return `<div class="tl-node status-${t.status}${extraCls}" data-task-idx="${i}" onclick="showTaskDetail(${i})">
             <div class="tl-header">
                 <span class="tl-icon" style="color:${statusColor(t.status)}">${icon}</span>
@@ -286,6 +293,7 @@ function renderTimeline(tasks) {
             </div>
             ${summary}
             ${meta}
+            ${progress}
         </div>`;
     }).join('');
 }
@@ -385,21 +393,32 @@ window.showTaskDetail = function(idx) {
         </div>`;
     }
 
-    // CHANGES section (diff view)
+    // CHANGES section — clickable files
     if (t.result?.files_modified?.length) {
         html += `<div class="tdp-section">
-            <div class="tdp-section-title">Changes</div>
-            <div class="diff-block">`;
+            <div class="tdp-section-title">Files Modified</div>`;
         t.result.files_modified.forEach(f => {
-            html += `<div class="diff-file">${f}</div>`;
+            html += `<div style="display:flex;align-items:center;gap:6px;padding:4px 0;cursor:pointer" onclick="viewFile('${f.replace(/'/g, "\\'")}')">
+                <span style="color:var(--accent);font-size:12px">&#128196;</span>
+                <span style="font-size:12px;color:var(--accent);text-decoration:underline">${f}</span>
+            </div>`;
         });
-        html += `</div>
-            <div style="font-size:11px;color:var(--text-muted);margin-top:4px">${t.result.files_modified.length} file(s) modified</div>`;
         if (t.result.tokens_used) {
-            html += `<div style="font-size:11px;color:var(--text-muted)">~${t.result.tokens_used.toLocaleString()} tokens used</div>`;
+            html += `<div style="font-size:11px;color:var(--text-muted);margin-top:4px">~${t.result.tokens_used.toLocaleString()} tokens</div>`;
         }
         html += `</div>`;
     }
+
+    // FILE VIEWER (container for showing file content)
+    html += `<div id="tdp-file-viewer" style="display:none">
+        <div class="tdp-section">
+            <div style="display:flex;justify-content:space-between;align-items:center">
+                <div class="tdp-section-title" id="tdp-file-name"></div>
+                <button onclick="document.getElementById('tdp-file-viewer').style.display='none'" style="background:none;border:none;color:var(--text-muted);cursor:pointer;font-size:14px">&times;</button>
+            </div>
+            <pre id="tdp-file-content" style="background:var(--bg-input);border:1px solid var(--border);border-radius:var(--radius-xs);padding:10px;font-family:var(--font-mono);font-size:11px;max-height:300px;overflow:auto;white-space:pre-wrap;word-break:break-word;color:var(--text-secondary)"></pre>
+        </div>
+    </div>`;
 
     // META section
     html += `<div class="tdp-section">
@@ -414,6 +433,48 @@ window.showTaskDetail = function(idx) {
     html += `</div>`;
 
     panel.innerHTML = html;
+};
+
+window.viewDiff = async function() {
+    try {
+        const res = await fetch('/api/diff');
+        const data = await res.json();
+        if (!data.diff && !data.stat) { toast('No changes detected', 'info'); return; }
+        // Show in live output area
+        const out = document.getElementById('live-agent-output');
+        const dot = document.getElementById('live-agent-dot');
+        dot.className = 'live-dot idle';
+        document.getElementById('live-agent-name').textContent = 'Git Diff';
+        document.getElementById('live-agent-type').textContent = 'changes';
+        document.getElementById('live-agent-timer').textContent = '';
+        out.innerHTML = '';
+        const lines = (data.stat + '\n\n' + data.diff).split('\n');
+        lines.forEach(l => {
+            const div = document.createElement('div');
+            div.textContent = l;
+            if (l.startsWith('+') && !l.startsWith('+++')) div.style.color = 'var(--green)';
+            else if (l.startsWith('-') && !l.startsWith('---')) div.style.color = 'var(--red)';
+            else if (l.startsWith('@@')) div.style.color = 'var(--cyan)';
+            else if (l.startsWith('diff ')) div.style.color = 'var(--accent)';
+            out.appendChild(div);
+        });
+    } catch (e) {
+        toast('Failed to load diff', 'error');
+    }
+};
+
+window.viewFile = async function(filepath) {
+    try {
+        const res = await fetch(`/api/file?path=${encodeURIComponent(filepath)}`);
+        const data = await res.json();
+        if (data.error) { toast(data.error, 'error'); return; }
+        const viewer = document.getElementById('tdp-file-viewer');
+        viewer.style.display = 'block';
+        document.getElementById('tdp-file-name').textContent = filepath;
+        document.getElementById('tdp-file-content').textContent = data.content;
+    } catch (e) {
+        toast('Failed to load file', 'error');
+    }
 };
 
 window.closeTaskDetail = function() {
@@ -464,7 +525,7 @@ document.getElementById('btn-create-project')?.addEventListener('click', async (
         dryWs.onopen = () => {
             dryWs.send(JSON.stringify({
                 type: 'project_start', name: data.name, goal, mode,
-                permission_mode: document.getElementById('permission-mode')?.value || 'default',
+                permission_mode: 'auto',
             }));
         };
         dryWs.onmessage = (e) => {
@@ -492,13 +553,17 @@ document.getElementById('btn-create-project')?.addEventListener('click', async (
             name: data.name,
             goal,
             mode,
-            permission_mode: document.getElementById('permission-mode')?.value || 'default',
+            permission_mode: 'auto',
         }));
     };
 
     const _runStart = Date.now();
+    let _agentTimer = null;
+    let _agentStartTime = 0;
+    let _currentAgentLines = 0;
+
     function logTime() {
-        const s = ((Date.now() - _runStart) / 1000).toFixed(0);
+        const s = Math.floor((Date.now() - _runStart) / 1000);
         const m = Math.floor(s / 60);
         const sec = String(s % 60).padStart(2, '0');
         return `${m}:${sec}`;
@@ -513,38 +578,121 @@ document.getElementById('btn-create-project')?.addEventListener('click', async (
         logEl.scrollTop = logEl.scrollHeight;
     }
 
+    function showLiveAgent(name, role, agentType, model) {
+        document.getElementById('live-agent-name').textContent = name;
+        document.getElementById('live-agent-type').textContent = agentType || 'worker';
+        document.getElementById('live-agent-model').textContent = model || '';
+        document.getElementById('live-agent-output').innerHTML = '';
+        const dot = document.getElementById('live-agent-dot');
+        dot.className = 'live-dot running';
+        _currentAgentLines = 0;
+        _agentStartTime = Date.now();
+        clearInterval(_agentTimer);
+        document.getElementById('live-agent-timer').textContent = '0s';
+        _agentTimer = setInterval(() => {
+            const s = Math.floor((Date.now() - _agentStartTime) / 1000);
+            const m = Math.floor(s / 60);
+            const sec = s % 60;
+            document.getElementById('live-agent-timer').textContent = m > 0 ? `${m}m${sec}s` : `${s}s`;
+        }, 1000);
+
+        // Add/update agent pill
+        const list = document.getElementById('task-agents-list');
+        const existing = list.querySelector(`[data-agent="${name}"]`);
+        if (!existing) {
+            const pill = document.createElement('span');
+            pill.className = 'agent-pill active';
+            pill.dataset.agent = name;
+            pill.innerHTML = `<span class="pill-dot"></span>${name}<span class="pill-time" data-pill-timer="${name}">0s</span>`;
+            list.appendChild(pill);
+        } else {
+            existing.className = 'agent-pill active';
+        }
+        document.getElementById('task-agents').style.display = 'block';
+    }
+
+    function hideLiveAgent(name, success) {
+        clearInterval(_agentTimer);
+        const dot = document.getElementById('live-agent-dot');
+        dot.className = `live-dot ${success ? 'done' : 'failed'}`;
+        document.getElementById('live-agent-name').textContent = success ? `${name} ✓` : `${name} ✗`;
+        // Update pill
+        const pill = document.getElementById('task-agents-list')?.querySelector(`[data-agent="${name}"]`);
+        if (pill) {
+            pill.className = `agent-pill ${success ? 'done' : 'failed'}`;
+            const timer = pill.querySelector('.pill-time');
+            if (timer) {
+                const s = Math.floor((Date.now() - _agentStartTime) / 1000);
+                timer.textContent = s + 's';
+            }
+        }
+    }
+
     ws.onmessage = (e) => {
         const event = JSON.parse(e.data);
 
         if (event.type === 'project_state') {
             window.viewProject(event.project.name);
         } else if (event.type === 'info') {
-            // Filter verbose messages, show key ones
-            const msg = event.message;
-            if (msg.includes('Created') || msg.includes('COMPLETED') || msg.includes('FAILED') ||
-                msg.includes('Feedback loop') || msg.includes('Auto-debug') || msg.includes('Re-planning') ||
-                msg.includes('Confidence') || msg.includes('Contradiction') || msg.includes('Decomposing') ||
-                msg.includes('Exploring') || msg.includes('SKIPPING') || msg.includes('WARNING') ||
-                msg.includes('Budget') || msg.includes('Merged') || msg.includes('Discarded') ||
-                msg.includes('===')) {
-                addLogEvent('', msg, msg.includes('FAIL') || msg.includes('WARNING') ? 'var(--red)' :
-                    msg.includes('COMPLETED') || msg.includes('Merged') ? 'var(--green)' :
-                    msg.includes('Feedback') || msg.includes('follow-up') ? 'var(--cyan)' : 'var(--text-secondary)');
+            addLogEvent('', event.message,
+                event.message.includes('FAIL') || event.message.includes('WARNING') ? 'var(--red)' :
+                event.message.includes('COMPLETED') || event.message.includes('goals met') ? 'var(--green)' :
+                event.message.includes('follow-up') || event.message.includes('Controller') ? 'var(--cyan)' :
+                'var(--text-secondary)');
+        } else if (event.type === 'iteration_start') {
+            addLogEvent('&#8635;', `Iteration ${event.iteration}/${event.max_iterations}`, 'var(--text-muted)');
+        } else if (event.type === 'agent_start') {
+            showLiveAgent(event.agent, event.role, event.agent_type, event.model);
+            addLogEvent('&#9654;', `<strong>${event.agent}</strong> <span style="color:var(--text-muted)">(${event.agent_type || 'worker'})</span>`, 'var(--accent)');
+        } else if (event.type === 'agent_output') {
+            // Streaming output — append to live panel
+            const out = document.getElementById('live-agent-output');
+            if (out) {
+                _currentAgentLines++;
+                if (_currentAgentLines <= 500) {
+                    const line = document.createElement('div');
+                    line.textContent = event.line;
+                    out.appendChild(line);
+                    out.scrollTop = out.scrollHeight;
+                }
             }
+        } else if (event.type === 'agent_done') {
+            hideLiveAgent(event.agent, event.success);
+            const dur = event.duration ? ` ${event.duration.toFixed(1)}s` : '';
+            const icon = event.success ? '&#10004;' : '&#10008;';
+            addLogEvent(icon, `<strong>${event.agent}</strong>${dur}`, event.success ? 'var(--green)' : 'var(--red)');
+        } else if (event.type === 'state_update') {
+            // Could show state panel here
+        } else if (event.type === 'goals_update') {
+            const color = event.all_met ? 'var(--green)' : 'var(--yellow)';
+            addLogEvent('&#9673;', `Goals: ${event.status}`, color);
         } else if (event.type === 'task_start') {
-            addLogEvent('&#9654;', `<strong>${event.task_id}</strong> ${event.title} (attempt ${event.attempt||1})`, 'var(--accent)');
+            // Clear agent pills for new task
+            const list = document.getElementById('task-agents-list');
+            if (list) list.innerHTML = '';
+            document.getElementById('task-agents').style.display = 'none';
+            addLogEvent('&#9654;', `<strong>${event.task_id}</strong> ${event.title} (attempt ${event.attempt||1})`, 'var(--accent-bright)');
         } else if (event.type === 'task_done') {
+            document.getElementById('live-agent-panel').style.display = 'none';
+            clearInterval(_agentTimer);
             const color = event.success ? 'var(--green)' : 'var(--red)';
             const icon = event.success ? '&#10004;' : '&#10008;';
             const confStr = event.confidence > 0 ? ` [${Math.round(event.confidence*100)}%]` : '';
             addLogEvent(icon, `<strong>${event.task_id}</strong> ${event.summary || event.title}${confStr}`, color);
             window.viewProject(data.name);
+        } else if (event.type === 'run_done') {
+            addLogEvent('', `Adaptive loop done: ${event.stop_reason || 'completed'}`, 'var(--text-muted)');
         } else if (event.type === 'project_complete') {
+            document.getElementById('live-agent-panel').style.display = 'none';
+            clearInterval(_agentTimer);
             const color = event.status === 'completed' ? 'var(--green)' : 'var(--red)';
             addLogEvent(event.status === 'completed' ? '&#10004;' : '&#10008;',
                 `<strong>Project ${event.status}</strong>`, color);
             window.viewProject(event.project.name);
             toast(`Project ${event.status}`, event.status === 'completed' ? 'success' : 'error');
+        } else if (event.type === 'error') {
+            addLogEvent('&#10008;', event.message, 'var(--red)');
+            toast(event.message, 'error');
         }
     };
 

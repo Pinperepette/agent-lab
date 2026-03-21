@@ -397,12 +397,48 @@ def create_app(teams_dir: str = ".") -> FastAPI:
             return {"deleted": name}
         return JSONResponse({"error": "Not found"}, status_code=404)
 
+    @app.get("/api/file")
+    async def read_file(path: str):
+        """Read a file from the teams directory (for showing results)."""
+        filepath = (teams_path / path).resolve()
+        # Security: must be under teams_path
+        if not str(filepath).startswith(str(teams_path)):
+            return JSONResponse({"error": "Access denied"}, status_code=403)
+        if not filepath.exists():
+            return JSONResponse({"error": "File not found"}, status_code=404)
+        if filepath.stat().st_size > 500_000:
+            return {"path": path, "content": "(file too large to display)", "size": filepath.stat().st_size}
+        try:
+            content = filepath.read_text(errors="replace")
+            return {"path": path, "content": content, "size": len(content)}
+        except Exception as e:
+            return JSONResponse({"error": str(e)}, status_code=500)
+
+    @app.get("/api/diff")
+    async def get_diff():
+        """Get git diff for the teams directory."""
+        import subprocess
+        try:
+            result = subprocess.run(
+                ["git", "diff", "--stat", "HEAD"],
+                cwd=str(teams_path), capture_output=True, text=True, timeout=10,
+            )
+            diff_stat = result.stdout.strip()
+            result2 = subprocess.run(
+                ["git", "diff", "HEAD"],
+                cwd=str(teams_path), capture_output=True, text=True, timeout=10,
+            )
+            diff_full = result2.stdout[:50000]  # Cap at 50k
+            return {"stat": diff_stat, "diff": diff_full}
+        except Exception as e:
+            return {"stat": "", "diff": "", "error": str(e)}
+
     # Track active project run
-    active_project_run = {"task": None, "cancel": False}
+    active_project_run = {"task": None, "processes": []}
 
     @app.websocket("/ws/project")
     async def ws_project(ws: WebSocket):
-        """WebSocket for running a project with real-time updates."""
+        """WebSocket for running a project with real-time streaming."""
         await ws.accept()
         try:
             while True:
@@ -415,7 +451,10 @@ def create_app(teams_dir: str = ".") -> FastAPI:
                     model = data.get("model", "sonnet")
                     permission_mode = data.get("permission_mode", "default")
 
-                    from ..project import Project, ProjectConfig, load_project, save_project
+                    from ..project import (
+                        Project, ProjectConfig, Task, TaskResult,
+                        load_project, save_project, _project_to_dict,
+                    )
 
                     proj = None
                     if project_name:
@@ -439,100 +478,30 @@ def create_app(teams_dir: str = ".") -> FastAPI:
                         )
                         save_project(proj)
 
-                    active_project_run["cancel"] = False
+                    active_project_run["processes"] = []
 
-                    # Queue for thread-safe event passing
-                    import queue
-                    event_queue = queue.Queue()
-
-                    # Callbacks push events to queue (thread-safe)
-                    def on_task_start(task):
-                        event_queue.put({
-                            "type": "task_start",
-                            "task_id": task.id,
-                            "title": task.title,
-                            "attempt": task.attempts,
-                        })
-
-                    def on_task_done(task, review):
-                        event_queue.put({
-                            "type": "task_done",
-                            "task_id": task.id,
-                            "title": task.title,
-                            "success": review.success,
-                            "confidence": task.confidence,
-                            "summary": review.result.summary if review.result else "",
-                        })
-
-                    def on_info(msg):
-                        event_queue.put({
-                            "type": "info",
-                            "message": msg,
-                        })
-
-                    def on_agent_start(name, wave_idx, total_waves):
-                        event_queue.put({
-                            "type": "agent_start",
-                            "agent": name,
-                            "wave": wave_idx,
-                        })
-
-                    def on_agent_done(result):
-                        event_queue.put({
-                            "type": "agent_done",
-                            "agent": result.agent_name,
-                            "success": result.success,
-                            "duration": result.duration,
-                        })
+                    async def send_event(evt):
+                        try:
+                            await ws.send_json(evt)
+                        except Exception:
+                            pass
 
                     try:
-                        # Send initial project state
-                        from ..project import _project_to_dict
-                        await ws.send_json({
+                        # Send initial state
+                        await send_event({
                             "type": "project_state",
                             "project": _project_to_dict(proj),
                             "progress": proj.progress,
                             "task_counts": proj.task_counts,
                         })
 
-                        from ..manager import run_project as _run_project
-
-                        loop = asyncio.get_event_loop()
-                        run_task = loop.run_in_executor(
-                            None,
-                            lambda: _run_project(
-                                proj,
-                                on_task_start=on_task_start,
-                                on_task_done=on_task_done,
-                                on_info=on_info,
-                                on_agent_start=on_agent_start,
-                                on_agent_done=on_agent_done,
-                            ),
+                        # Run project with async streaming
+                        result_proj = await _run_project_streaming(
+                            proj, send_event, permission_mode,
+                            active_project_run["processes"],
                         )
-                        active_project_run["task"] = run_task
 
-                        # Drain queue while run_project executes in thread
-                        while not run_task.done():
-                            await asyncio.sleep(0.3)
-                            while not event_queue.empty():
-                                try:
-                                    evt = event_queue.get_nowait()
-                                    await ws.send_json(evt)
-                                except Exception:
-                                    pass
-
-                        # Drain remaining events
-                        while not event_queue.empty():
-                            try:
-                                evt = event_queue.get_nowait()
-                                await ws.send_json(evt)
-                            except Exception:
-                                pass
-
-                        result_proj = run_task.result()
-
-                        # Send final state
-                        await ws.send_json({
+                        await send_event({
                             "type": "project_complete",
                             "project": _project_to_dict(result_proj),
                             "progress": result_proj.progress,
@@ -540,17 +509,179 @@ def create_app(teams_dir: str = ".") -> FastAPI:
                             "status": result_proj.status,
                         })
 
+                    except asyncio.CancelledError:
+                        await send_event({"type": "info", "message": "Project cancelled"})
                     except Exception as e:
                         logger.error("Project run error: %s", e)
-                        await ws.send_json({"type": "error", "message": str(e)})
+                        await send_event({"type": "error", "message": str(e)})
 
                     active_project_run["task"] = None
 
                 elif data["type"] == "project_cancel":
-                    active_project_run["cancel"] = True
+                    _kill_active_processes(active_project_run["processes"])
+                    if active_project_run["task"] and not active_project_run["task"].done():
+                        active_project_run["task"].cancel()
 
         except WebSocketDisconnect:
-            active_project_run["cancel"] = True
+            _kill_active_processes(active_project_run["processes"])
+            if active_project_run.get("task") and not active_project_run["task"].done():
+                active_project_run["task"].cancel()
+
+
+    async def _run_project_streaming(proj, send_event, permission_mode, active_processes):
+        """Run project with async adaptive runtime for live streaming."""
+        from ..project import save_project, _project_to_dict
+        from ..manager import (
+            decompose_goal, select_next_task, build_team_for_task,
+            review_execution, create_execution_record, _update_context,
+            _check_hard_signals, _detect_contradictions, _compute_confidence,
+            _prepare_retry, _create_debug_task, _check_rollback_needed,
+            replan, ReviewResult,
+        )
+        from ..runtime_async import run_team_adaptive_streaming
+
+        # Step 1: Decompose
+        if not proj.tasks:
+            await send_event({"type": "info", "message": "Decomposing goal into tasks..."})
+
+            # Decompose is sync (single LLM call, fast) — run in executor
+            loop = asyncio.get_event_loop()
+            proj.tasks = await loop.run_in_executor(
+                None,
+                lambda: decompose_goal(
+                    proj.goal, proj.work_dir,
+                    model=proj.config.model,
+                    permission_mode=proj.config.permission_mode,
+                ),
+            )
+            save_project(proj)
+
+            await send_event({"type": "info", "message": f"Created {len(proj.tasks)} tasks"})
+            await send_event({
+                "type": "project_state",
+                "project": _project_to_dict(proj),
+                "progress": proj.progress,
+                "task_counts": proj.task_counts,
+            })
+
+        # Step 2: Execute tasks
+        import time as _time
+        tasks_executed = 0
+
+        while proj.has_pending_tasks() and tasks_executed < proj.config.max_tasks:
+            if proj.is_over_budget:
+                await send_event({"type": "info", "message": "Budget exhausted"})
+                break
+
+            task = select_next_task(proj)
+            if not task:
+                await send_event({"type": "info", "message": "No executable tasks"})
+                break
+
+            task.status = "running"
+            task.attempts += 1
+            save_project(proj)
+
+            await send_event({
+                "type": "task_start",
+                "task_id": task.id,
+                "title": task.title,
+                "attempt": task.attempts,
+                "description": task.description,
+            })
+
+            # Build team for this task
+            team = build_team_for_task(task, proj)
+            start_time = _time.time()
+
+            # Run with async streaming — this is the key change!
+            results = await run_team_adaptive_streaming(
+                team,
+                on_event=send_event,
+                permission_mode=proj.config.permission_mode,
+                active_processes=active_processes,
+            )
+
+            # Create execution record
+            record = create_execution_record(task, results, start_time=start_time)
+            proj.history.append(record)
+            tasks_executed += 1
+            proj.total_tokens += record.tokens_used
+            proj.total_duration += record.duration
+
+            # Review (sync, run in executor)
+            loop = asyncio.get_event_loop()
+            review = await loop.run_in_executor(
+                None,
+                lambda: review_execution(task, record, proj),
+            )
+
+            # Confidence
+            hard_signals, _ = _check_hard_signals(task, record, proj.work_dir)
+            contradictions = _detect_contradictions(task, record, proj.work_dir)
+            task.confidence = _compute_confidence(
+                task, record, hard_signals, contradictions, review.success,
+            )
+
+            if review.success:
+                task.status = "done"
+                task.result = review.result
+                _update_context(proj, task, review)
+            else:
+                if task.attempts >= task.max_attempts:
+                    task.status = "failed"
+                    task.result = review.result
+                    if task.goal_type != "debug":
+                        debug_task = _create_debug_task(proj, task)
+                        proj.tasks.append(debug_task)
+                        await send_event({
+                            "type": "info",
+                            "message": f"Auto-debug: [{debug_task.id}] {debug_task.title}",
+                        })
+                else:
+                    _prepare_retry(task, review)
+
+            await send_event({
+                "type": "task_done",
+                "task_id": task.id,
+                "title": task.title,
+                "success": review.success,
+                "confidence": task.confidence,
+                "summary": review.result.summary if review.result else "",
+            })
+
+            # Re-plan if needed (sync)
+            if review.needs_replan and review.feedback:
+                new_tasks = await loop.run_in_executor(
+                    None, lambda: replan(proj, review.feedback, task),
+                )
+                if new_tasks:
+                    proj.tasks.extend(new_tasks)
+                    await send_event({
+                        "type": "info",
+                        "message": f"Re-planned: {len(new_tasks)} new tasks",
+                    })
+
+            save_project(proj)
+
+            # Send updated project state
+            await send_event({
+                "type": "project_state",
+                "project": _project_to_dict(proj),
+                "progress": proj.progress,
+                "task_counts": proj.task_counts,
+            })
+
+        # Final status
+        if proj.all_tasks_done():
+            proj.status = "completed"
+        elif not proj.has_pending_tasks():
+            proj.status = "failed"
+        else:
+            proj.status = "paused"
+
+        save_project(proj)
+        return proj
 
     # ─── Helpers ───
 

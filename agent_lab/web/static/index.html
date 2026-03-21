@@ -184,6 +184,7 @@
                         </div>
                         <div style="display:flex;gap:8px;align-items:center;flex-shrink:0">
                             <span id="pd-cost" style="font-size:11px;color:var(--text-muted)"></span>
+                            <button id="btn-view-diff" class="btn btn-sm" onclick="viewDiff()" style="display:none">View Changes</button>
                             <button id="btn-back-projects" class="btn btn-sm">Back</button>
                         </div>
                     </div>
@@ -199,23 +200,45 @@
                     </div>
                 </div>
 
-                <!-- Main layout: timeline + detail panel -->
+                <!-- Mission Control: 3-column layout -->
                 <div id="pd-layout" class="pd-layout">
-                    <div>
-                        <!-- Task Timeline -->
-                        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
-                            <h4 style="margin:0;font-size:13px;color:var(--text-secondary);text-transform:uppercase;letter-spacing:0.05em">Task Flow</h4>
-                        </div>
+                    <!-- LEFT: Task Timeline -->
+                    <div class="pd-col-left">
+                        <h4 class="pd-section-label">Task Flow</h4>
                         <div id="pd-tasks" class="timeline"></div>
+                    </div>
 
-                        <!-- Execution Timeline -->
-                        <h4 style="margin:16px 0 8px;font-size:13px;color:var(--text-secondary);text-transform:uppercase;letter-spacing:0.05em">Execution Timeline</h4>
-                        <div id="pd-log" class="card exec-timeline" style="padding:12px;max-height:300px;overflow-y:auto;background:var(--bg)">
-                            <div class="empty-state" style="padding:20px"><p style="font-size:12px">Waiting for execution...</p></div>
+                    <!-- CENTER: Live Agent Output + Agents + Log -->
+                    <div class="pd-col-center">
+                        <!-- Live Agent Output (main streaming area) -->
+                        <div id="live-agent-panel" style="margin-bottom:12px;flex:1;display:flex;flex-direction:column">
+                            <div class="live-header">
+                                <span id="live-agent-dot" class="live-dot idle"></span>
+                                <span id="live-agent-name" style="font-weight:600;font-size:13px;color:var(--text)">Waiting...</span>
+                                <span id="live-agent-type" style="font-size:10px;padding:2px 8px;border-radius:10px;background:var(--accent-glow);color:var(--accent)"></span>
+                                <span style="flex:1"></span>
+                                <span id="live-agent-model" style="font-size:10px;color:var(--text-muted)"></span>
+                                <span id="live-agent-timer" style="font-size:12px;color:var(--text-muted);font-family:var(--font-mono);font-weight:600"></span>
+                            </div>
+                            <div id="live-agent-output" class="live-output-area">
+                                <div style="color:var(--text-muted)">Agent output will appear here in real-time...</div>
+                            </div>
+                        </div>
+
+                        <!-- Agents in current task -->
+                        <div id="task-agents" style="margin-bottom:12px;display:none">
+                            <h4 class="pd-section-label">Agents</h4>
+                            <div id="task-agents-list" style="display:flex;gap:6px;flex-wrap:wrap"></div>
+                        </div>
+
+                        <!-- Event Log -->
+                        <h4 class="pd-section-label">Event Log</h4>
+                        <div id="pd-log" class="card exec-timeline" style="padding:10px 12px;max-height:200px;overflow-y:auto;background:var(--bg-input);font-size:11px">
+                            <div class="empty-state" style="padding:16px"><p style="font-size:11px;color:var(--text-muted)">Events will appear here...</p></div>
                         </div>
                     </div>
 
-                    <!-- Task Detail Panel (appears when task clicked) -->
+                    <!-- RIGHT: Task Detail Panel -->
                     <div id="task-detail-wrap" style="display:none">
                         <div id="task-detail" class="task-detail-panel" style="position:sticky;top:0;max-height:calc(100vh - 180px);overflow-y:auto"></div>
                     </div>
