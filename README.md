@@ -843,6 +843,10 @@ Make sure you have web dependencies: `pip install -e ".[web]"`
 
 ---
 
+## Stargazers over time
+
+[![Star History Chart](https://api.star-history.com/svg?repos=Pinperepette/agent-lab&type=Date)](https://star-history.com/#Pinperepette/agent-lab&Date)
+
 ## License
 
 MIT
