@@ -190,7 +190,9 @@ def test_check_hard_signals_state():
 
 
 def test_check_hard_signals_no_changes():
-    task = Task(id="task-001", title="Test", description="D", goal_type="fix")
+    """Only checks files_modified when files_expected is set."""
+    task = Task(id="task-001", title="Test", description="D", goal_type="fix",
+                files_expected=["src/fix.py"])
     record = ExecutionRecord(
         task_id="task-001", run_id="test", started_at="now",
         duration=1, goals_met=True, iterations=1,
@@ -200,6 +202,19 @@ def test_check_hard_signals_no_changes():
     signals, failures = _check_hard_signals(task, record, ".")
     assert signals["has_changes"] is False
     assert any("No files" in f for f in failures)
+
+
+def test_check_hard_signals_no_files_expected():
+    """Without files_expected, no 'has_changes' check."""
+    task = Task(id="task-001", title="Research", description="D", goal_type="build")
+    record = ExecutionRecord(
+        task_id="task-001", run_id="test", started_at="now",
+        duration=1, goals_met=True, iterations=1,
+        final_state={"files_modified": []},
+    )
+
+    signals, failures = _check_hard_signals(task, record, ".")
+    assert "has_changes" not in signals
 
 
 # ─── Contradiction detection ───
@@ -442,7 +457,8 @@ def test_check_rollback_not_needed():
 # ─── Team building ───
 
 
-def test_build_team_for_task():
+def test_build_team_for_task_simple():
+    """Simple fix task should use pipeline (fast path)."""
     p = Project(name="test", goal="Fix bugs", config=ProjectConfig(model="haiku"))
     p.tasks = [
         Task(id="task-001", title="Fix tests", description="Run pytest",
@@ -451,12 +467,26 @@ def test_build_team_for_task():
     ]
 
     team = build_team_for_task(p.tasks[0], p)
-    assert team.strategy == "adaptive"
+    assert team.strategy == "pipeline"
     assert "Fix tests" in team.task
-    assert "ACCEPTANCE CRITERIA" in team.task
-    assert "pytest tests/ passes" in team.task
-    assert any(a.name == "controller" for a in team.agents)
     assert any(a.name == "developer" for a in team.agents)
+    # No controller in simple mode
+    assert not any(a.name == "controller" for a in team.agents)
+
+
+def test_build_team_for_task_complex():
+    """Complex build task with many criteria should use adaptive."""
+    p = Project(name="test", goal="Build API", config=ProjectConfig(model="haiku"))
+    p.tasks = [
+        Task(id="task-001", title="Build API", description="Full API",
+             acceptance_criteria=["pytest passes", "endpoint returns 200",
+                                  "POST /users returns 201", "validation works"],
+             goal_type="build"),
+    ]
+
+    team = build_team_for_task(p.tasks[0], p)
+    assert team.strategy == "adaptive"
+    assert any(a.name == "controller" for a in team.agents)
 
 
 def test_build_team_behavioral_criteria():

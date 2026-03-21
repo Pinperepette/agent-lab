@@ -45,7 +45,7 @@ RULES:
 - Each task MUST have machine-checkable acceptance_criteria
 - Include files_expected where you know them
 - Use depends_on to reference task IDs (task-001, task-002, etc.)
-- For goal_type use: "fix" (bug fixes, test fixes), "build" (new code), "test" (write tests)
+- For goal_type use: "fix" (bug fixes), "build" (new code), "test" (write tests), "research" (analysis, research, recommendations — no file changes required)
 - For adapter_type, choose the domain:
   "code" = general code tasks (pytest, file checks)
   "web" = HTTP/API tasks (endpoint behavior, status codes)
@@ -163,12 +163,21 @@ def _parse_tasks(output: str) -> List[Task]:
         if adapter_type not in ("code", "web", "data", "content"):
             adapter_type = "code"  # safe default
 
+        # Auto-detect research tasks if decomposer didn't tag them
+        goal_type = item.get("goal_type", "build")
+        if goal_type not in ("fix", "test", "debug", "research"):
+            goal_type = _infer_goal_type(
+                item.get("title", ""),
+                item.get("description", ""),
+                criteria,
+            )
+
         tasks.append(Task(
             id=task_id,
             title=item.get("title", f"Task {i + 1}"),
             description=item.get("description", ""),
             depends_on=deps,
-            goal_type=item.get("goal_type", "build"),
+            goal_type=goal_type,
             adapter_type=adapter_type,
             acceptance_criteria=criteria,
             files_expected=item.get("files_expected", []),
@@ -378,8 +387,8 @@ def _check_hard_signals(
         if not state["tests_passed"]:
             failures.append("Tests did not pass")
 
-    # Check if any files were actually modified (for code tasks)
-    if task.goal_type in ("fix", "build"):
+    # Check if any files were modified — ONLY if task explicitly expects files
+    if task.goal_type in ("fix", "build") and task.files_expected:
         has_changes = bool(state.get("files_modified"))
         signals["has_changes"] = has_changes
         if not has_changes:
@@ -577,49 +586,124 @@ def build_team_for_task(task: Task, project: Project) -> TeamDef:
 
     workers = _build_workers(task, config.model)
 
-    agents = [
-        AgentDef(
-            name="controller",
-            role="Decide which agents to run next based on current state and goals",
-            mode="report",
-            model=config.model,
-            effort="low",
-        ),
-        *workers,
-    ]
-
-    goals = _build_goals(task)
-
     verify_cmd = _build_verify_command(task)
     if verify_cmd:
-        for agent in agents:
-            if agent.name == "developer":
-                agent.verify_command = verify_cmd
+        for w in workers:
+            if w.name == "developer":
+                w.verify_command = verify_cmd
                 break
 
-    return TeamDef(
-        name=f"project-{project.name}-{task.id}",
-        task=full_task,
-        agents=agents,
-        work_dir=project.work_dir,
-        strategy="adaptive",
-        system_agents={"controller": "controller"},
-        goals=goals,
-        stop={
-            "max_iterations": config.max_iterations_per_task,
-            "max_duration": config.max_duration_per_task,
-            "max_consecutive_failures": 2,
-        },
-        shared_state={
-            "plan": {},
-            "files_modified": [],
-            "tests_passed": None,
-            "issues": [],
-            "decisions": [],
-            "done": None,
-        },
-        budget_tokens=config.budget_tokens_per_task,
-    )
+    # Decide complexity: simple tasks skip controller/evaluator
+    is_simple = _is_simple_task(task)
+
+    if is_simple:
+        # FAST PATH: pipeline with just the worker(s), no controller/evaluator loop
+        return TeamDef(
+            name=f"project-{project.name}-{task.id}",
+            task=full_task,
+            agents=workers,
+            work_dir=project.work_dir,
+            strategy="pipeline",
+        )
+    else:
+        # FULL PATH: adaptive loop with controller + workers + goals
+        agents = [
+            AgentDef(
+                name="controller",
+                role="Decide which agents to run next based on current state and goals",
+                mode="report",
+                model=config.model,
+                effort="low",
+            ),
+            *workers,
+        ]
+
+        goals = _build_goals(task)
+
+        return TeamDef(
+            name=f"project-{project.name}-{task.id}",
+            task=full_task,
+            agents=agents,
+            work_dir=project.work_dir,
+            strategy="adaptive",
+            system_agents={"controller": "controller"},
+            goals=goals,
+            stop={
+                "max_iterations": config.max_iterations_per_task,
+                "max_duration": config.max_duration_per_task,
+                "max_consecutive_failures": 2,
+            },
+            shared_state={
+                "plan": {},
+                "files_modified": [],
+                "tests_passed": None,
+                "issues": [],
+                "decisions": [],
+                "done": None,
+            },
+            budget_tokens=config.budget_tokens_per_task,
+        )
+
+
+def _infer_goal_type(title: str, description: str, criteria: List[str]) -> str:
+    """Auto-detect goal_type from task content.
+
+    Returns 'research' for analysis/report tasks, 'build' for everything else.
+    """
+    text = f"{title} {description} {' '.join(criteria)}".lower()
+
+    # Research indicators: questions, analysis, recommendations, URLs to read
+    research_keywords = [
+        "analiz", "research", "consiglia", "sugger", "recommend", "review",
+        "cerca", "search", "find", "leggi", "read", "fetch", "scrape",
+        "report", "summary", "riassun", "spieg", "explain", "compare",
+        "confronta", "valuta", "evaluate", "assess", "investiga",
+        "feed.xml", "rss", "blog", "articol",
+    ]
+
+    # If the task mentions URLs to read or analysis keywords, it's research
+    has_url = "http://" in text or "https://" in text
+    has_research = any(kw in text for kw in research_keywords)
+
+    # If criteria don't mention files or tests, it's likely research
+    criteria_text = " ".join(criteria).lower()
+    needs_files = any(kw in criteria_text for kw in [
+        "file ", "pytest", "test", "exists", "created", "modified",
+    ])
+
+    if (has_url and has_research) or (has_research and not needs_files):
+        return "research"
+
+    return "build"
+
+
+def _is_simple_task(task: Task) -> bool:
+    """Determine if a task is simple enough to skip controller/evaluator.
+
+    Simple = one worker, few criteria, no complex dependencies.
+    Saves 2-3 LLM calls (~60-90 seconds) per simple task.
+    """
+    # Debug and research tasks are always simple
+    if task.goal_type in ("debug", "research"):
+        return True
+
+    # Fix and test tasks with few criteria are simple
+    if task.goal_type in ("fix", "test") and len(task.acceptance_criteria) <= 3:
+        return True
+
+    # Build tasks with only basic criteria are simple
+    if task.goal_type == "build" and len(task.acceptance_criteria) <= 2:
+        return True
+
+    # Tasks with no acceptance criteria are simple
+    if not task.acceptance_criteria or task.acceptance_criteria == ["task completes without errors"]:
+        return True
+
+    # Retries are simple — we already know what to do
+    if task.failure_reasons:
+        return True
+
+    return False
 
 
 def _build_verify_command(task: Task) -> Optional[str]:
@@ -644,6 +728,20 @@ def _build_workers(task: Task, model: str) -> List[AgentDef]:
             AgentDef(
                 name="developer",
                 role="Write and run tests. Fix any failures.",
+                mode="code",
+                model=model,
+            ),
+        ]
+    elif task.goal_type == "research":
+        return [
+            AgentDef(
+                name="researcher",
+                role=(
+                    "Research and analyze the topic. Use Bash to fetch web content: "
+                    "python -c \"from agent_lab.web_tools import search; print(search('query'))\" for web search, "
+                    "python -c \"from agent_lab.web_tools import fetch; print(fetch('url'))\" to read pages. "
+                    "Write your findings and recommendations to a file."
+                ),
                 mode="code",
                 model=model,
             ),

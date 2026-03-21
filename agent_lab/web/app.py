@@ -539,6 +539,7 @@ def create_app(teams_dir: str = ".") -> FastAPI:
             replan, ReviewResult,
         )
         from ..runtime_async import run_team_adaptive_streaming
+        from .async_runner import run_team_streaming
 
         # Step 1: Decompose
         if not proj.tasks:
@@ -594,13 +595,22 @@ def create_app(teams_dir: str = ".") -> FastAPI:
             team = build_team_for_task(task, proj)
             start_time = _time.time()
 
-            # Run with async streaming — this is the key change!
-            results = await run_team_adaptive_streaming(
-                team,
-                on_event=send_event,
-                permission_mode=proj.config.permission_mode,
-                active_processes=active_processes,
-            )
+            # Simple tasks use pipeline (fast), complex use adaptive (full loop)
+            if team.strategy == "pipeline":
+                await send_event({"type": "info", "message": f"Fast mode: direct execution"})
+                results = await run_team_streaming(
+                    team,
+                    on_event=send_event,
+                    permission_mode=proj.config.permission_mode,
+                    active_processes=active_processes,
+                )
+            else:
+                results = await run_team_adaptive_streaming(
+                    team,
+                    on_event=send_event,
+                    permission_mode=proj.config.permission_mode,
+                    active_processes=active_processes,
+                )
 
             # Create execution record
             record = create_execution_record(task, results, start_time=start_time)
