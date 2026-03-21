@@ -14,6 +14,7 @@
         <nav>
             <button class="tab active" data-tab="builder">Builder</button>
             <button class="tab" data-tab="runner">Run</button>
+            <button class="tab" data-tab="projects">Projects</button>
             <button class="tab" data-tab="files">Files</button>
         </nav>
         <button id="theme-toggle" class="btn btn-sm btn-ghost" title="Toggle theme">&#9788;</button>
@@ -137,6 +138,86 @@
                         <div id="goals-content"></div>
                         <h4>Metrics</h4>
                         <div id="metrics-content"></div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- PROJECTS TAB -->
+        <section id="tab-projects" class="tab-content">
+            <div class="project-header" style="display:flex;gap:12px;align-items:center;margin-bottom:16px">
+                <h3 class="section-title" style="margin:0">Projects</h3>
+                <button id="btn-new-project" class="btn btn-sm btn-primary">+ New Project</button>
+            </div>
+            <div id="project-list"></div>
+
+            <!-- New Project Form (hidden by default) -->
+            <div id="new-project-form" style="display:none;margin-bottom:16px" class="card">
+                <div style="padding:16px;display:flex;flex-direction:column;gap:8px">
+                    <input type="text" id="project-goal" placeholder="Describe your goal..." style="width:100%;padding:8px;border-radius:var(--radius-xs);border:1px solid var(--border);background:var(--bg-input);color:var(--text)" />
+                    <div style="display:flex;gap:8px;align-items:center">
+                        <input type="text" id="project-name" placeholder="Project name (optional)" style="flex:1;padding:8px;border-radius:var(--radius-xs);border:1px solid var(--border);background:var(--bg-input);color:var(--text)" />
+                        <select id="project-mode" style="padding:8px;border-radius:var(--radius-xs);border:1px solid var(--border);background:var(--bg-input);color:var(--text)">
+                            <option value="strict">Strict</option>
+                            <option value="hybrid">Hybrid (Explorer)</option>
+                        </select>
+                        <label style="display:flex;align-items:center;gap:4px;font-size:12px;color:var(--text-secondary);cursor:pointer" title="Show planned tasks without executing">
+                            <input type="checkbox" id="project-dryrun" /> Plan only
+                        </label>
+                        <button id="btn-create-project" class="btn btn-sm btn-primary">Create & Run</button>
+                        <button id="btn-cancel-project" class="btn btn-sm">Cancel</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Project Detail (shown when a project is selected) -->
+            <div id="project-detail" style="display:none">
+                <!-- Header -->
+                <div class="card" style="padding:16px;margin-bottom:12px">
+                    <div style="display:flex;justify-content:space-between;align-items:center">
+                        <div style="flex:1;min-width:0">
+                            <div style="display:flex;align-items:center;gap:10px">
+                                <h3 id="pd-name" style="margin:0"></h3>
+                                <span id="pd-status" style="font-size:11px;font-weight:600;padding:2px 10px;border-radius:10px"></span>
+                            </div>
+                            <p id="pd-goal" style="margin:4px 0 0;color:var(--text-secondary);font-size:13px"></p>
+                        </div>
+                        <div style="display:flex;gap:8px;align-items:center;flex-shrink:0">
+                            <span id="pd-cost" style="font-size:11px;color:var(--text-muted)"></span>
+                            <button id="btn-back-projects" class="btn btn-sm">Back</button>
+                        </div>
+                    </div>
+                    <!-- Progress -->
+                    <div style="margin-top:12px">
+                        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">
+                            <div id="pd-counts" style="display:flex;gap:12px;font-size:12px"></div>
+                            <span id="pd-pct" style="font-size:12px;font-weight:600;color:var(--text-secondary)"></span>
+                        </div>
+                        <div style="background:var(--bg);border-radius:4px;height:6px;overflow:hidden">
+                            <div id="pd-progress-bar" style="height:100%;background:var(--green);transition:width 0.3s"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Main layout: timeline + detail panel -->
+                <div id="pd-layout" class="pd-layout">
+                    <div>
+                        <!-- Task Timeline -->
+                        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+                            <h4 style="margin:0;font-size:13px;color:var(--text-secondary);text-transform:uppercase;letter-spacing:0.05em">Task Flow</h4>
+                        </div>
+                        <div id="pd-tasks" class="timeline"></div>
+
+                        <!-- Execution Timeline -->
+                        <h4 style="margin:16px 0 8px;font-size:13px;color:var(--text-secondary);text-transform:uppercase;letter-spacing:0.05em">Execution Timeline</h4>
+                        <div id="pd-log" class="card exec-timeline" style="padding:12px;max-height:300px;overflow-y:auto;background:var(--bg)">
+                            <div class="empty-state" style="padding:20px"><p style="font-size:12px">Waiting for execution...</p></div>
+                        </div>
+                    </div>
+
+                    <!-- Task Detail Panel (appears when task clicked) -->
+                    <div id="task-detail-wrap" style="display:none">
+                        <div id="task-detail" class="task-detail-panel" style="position:sticky;top:0;max-height:calc(100vh - 180px);overflow-y:auto"></div>
                     </div>
                 </div>
             </div>

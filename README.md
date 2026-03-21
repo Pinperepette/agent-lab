@@ -644,6 +644,89 @@ Each branch auto-commits (`git add -A && git commit`) after agent execution.
 
 ---
 
+## Project Management
+
+Agent Lab includes a management layer for multi-task projects with closed-loop execution.
+
+### `agent-lab project start <goal>`
+
+Decompose a high-level goal into tasks and execute them sequentially with feedback.
+
+```bash
+# Basic (strict decomposition)
+agent-lab project start "Fix failing tests and add validation" --name my-fix
+
+# Hybrid mode: explorer proposes ideas, validates, then executes with feedback loop
+agent-lab project start "Improve this API" --mode hybrid --name api-improve
+
+# With budget limit
+agent-lab project start "Refactor auth" --budget 50000 --mode hybrid
+
+# Skip confirmation
+agent-lab project start "Add tests" --yes
+```
+
+Modes:
+- **`strict`** (default) — decomposes goal into tasks, executes them
+- **`hybrid`** — explorer proposes creative ideas, validates them into tasks, generates follow-up tasks based on execution results (closed-loop)
+- **`explore`** — only proposes ideas, no execution
+
+### `agent-lab project resume <name>`
+
+Resume a paused or interrupted project.
+
+```bash
+agent-lab project resume my-fix
+```
+
+### `agent-lab project status [name]`
+
+Show project progress, task breakdown, and execution history.
+
+```bash
+agent-lab project status              # list all projects
+agent-lab project status my-fix       # detailed view
+```
+
+### `agent-lab explore <goal>`
+
+Explore ideas for a goal without creating a project or executing anything.
+
+```bash
+agent-lab explore "Improve API performance and reliability"
+```
+
+### Management Features
+
+- **Task decomposition** with behavioral acceptance criteria
+- **Priority-based scheduling** (tasks that unblock others run first)
+- **Hard signal validation** (tests, file checks, exit codes)
+- **Contradiction detection** (code changed but tests unchanged, etc.)
+- **Confidence scoring** per task (0-100%)
+- **Smart retry** with failure diagnosis (not blind repeat)
+- **Auto-debug** after repeated failures (creates analysis task)
+- **Git branch-per-task** isolation (merge on success, discard on failure)
+- **Cost tracking** per task and cumulative (tokens + duration)
+- **Strategic skip/downgrade** when budget is tight
+- **Closed-loop feedback** (hybrid mode: follow-up tasks generated from results)
+- **Domain adapters** (code, web, data, content) for validation
+
+### Web UI Projects Tab
+
+The Web UI includes a Projects tab for visual project management:
+
+- **Task Flow Timeline** — vertical timeline with status, confidence, follow-up connections
+- **Task Detail Panel** — click any task to see WHY it was created, decision, signals, confidence breakdown, file changes
+- **Execution Timeline** — real-time timestamped event log
+- **Dry Run** — preview generated tasks without executing
+
+```bash
+agent-lab web --teams-dir /path/to/project
+# Open http://127.0.0.1:8420 → Projects tab
+```
+
+---
+
 ## Project Structure
 
 ```
@@ -669,8 +752,12 @@ agent_lab/
   runtime.py           # adaptive runtime loop (strategy=adaptive)
   invariants.py        # system invariants + automatic recovery
   metrics.py           # quality metrics: convergence, costs, success rate
+  project.py           # Project/Task data models, persistence
+  manager.py           # management loop: decompose -> execute -> review
+  explorer.py          # creative idea generation + follow-up tasks
+  adapters.py          # domain-specific validation (code/web/data/content)
   web/
-    app.py             # FastAPI + WebSocket
+    app.py             # FastAPI + WebSocket (teams + projects)
     api_models.py      # Pydantic schemas
     async_runner.py    # async execution with streaming
     static/            # frontend (HTML/CSS/JS)
@@ -683,6 +770,10 @@ tests/
   test_cache.py        # response cache tests
   test_goals.py        # goal evaluation tests
   test_runner.py       # runner helper tests
+  test_project.py      # project persistence tests
+  test_manager.py      # management layer tests
+  test_explorer.py     # explorer + follow-up tests
+  test_adapters.py     # domain adapter tests
 ```
 
 ---

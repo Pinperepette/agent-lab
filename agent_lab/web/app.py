@@ -354,6 +354,204 @@ def create_app(teams_dir: str = ".") -> FastAPI:
             },
         ]
 
+    # ─── Project Management API ───
+
+    @app.get("/api/projects")
+    async def list_projects_api():
+        from ..project import list_projects
+        return list_projects(str(teams_path))
+
+    @app.get("/api/projects/{name}")
+    async def get_project(name: str):
+        from ..project import load_project
+        proj = load_project(name, str(teams_path))
+        if not proj:
+            return JSONResponse({"error": "Not found"}, status_code=404)
+        from ..project import _project_to_dict
+        data = _project_to_dict(proj)
+        data["progress"] = proj.progress
+        data["task_counts"] = proj.task_counts
+        return data
+
+    @app.post("/api/projects")
+    async def create_project(body: dict):
+        from ..project import Project, ProjectConfig, save_project
+        goal = body.get("goal", "")
+        name = body.get("name", "")
+        mode = body.get("mode", "strict")
+        model = body.get("model", "sonnet")
+        if not goal:
+            return JSONResponse({"error": "Goal is required"}, status_code=400)
+        if not name:
+            import re as _re
+            name = _re.sub(r'[^a-z0-9]+', '-', goal[:40].strip().lower()).strip('-')
+        config = ProjectConfig(model=model, mode=mode)
+        proj = Project(name=name, goal=goal, work_dir=str(teams_path), config=config)
+        save_project(proj)
+        return {"name": proj.name, "status": proj.status}
+
+    @app.delete("/api/projects/{name}")
+    async def delete_project_api(name: str):
+        from ..project import delete_project
+        if delete_project(name, str(teams_path)):
+            return {"deleted": name}
+        return JSONResponse({"error": "Not found"}, status_code=404)
+
+    # Track active project run
+    active_project_run = {"task": None, "cancel": False}
+
+    @app.websocket("/ws/project")
+    async def ws_project(ws: WebSocket):
+        """WebSocket for running a project with real-time updates."""
+        await ws.accept()
+        try:
+            while True:
+                data = await ws.receive_json()
+
+                if data["type"] == "project_start":
+                    project_name = data.get("name", "")
+                    goal = data.get("goal", "")
+                    mode = data.get("mode", "strict")
+                    model = data.get("model", "sonnet")
+                    permission_mode = data.get("permission_mode", "default")
+
+                    from ..project import Project, ProjectConfig, load_project, save_project
+
+                    proj = None
+                    if project_name:
+                        proj = load_project(project_name, str(teams_path))
+
+                    if not proj:
+                        if not goal:
+                            await ws.send_json({"type": "error", "message": "Goal is required"})
+                            continue
+                        import re as _re
+                        name = project_name or _re.sub(
+                            r'[^a-z0-9]+', '-', goal[:40].strip().lower()
+                        ).strip('-')
+                        config = ProjectConfig(
+                            model=model, mode=mode,
+                            permission_mode=permission_mode,
+                        )
+                        proj = Project(
+                            name=name, goal=goal,
+                            work_dir=str(teams_path), config=config,
+                        )
+                        save_project(proj)
+
+                    active_project_run["cancel"] = False
+
+                    # Queue for thread-safe event passing
+                    import queue
+                    event_queue = queue.Queue()
+
+                    # Callbacks push events to queue (thread-safe)
+                    def on_task_start(task):
+                        event_queue.put({
+                            "type": "task_start",
+                            "task_id": task.id,
+                            "title": task.title,
+                            "attempt": task.attempts,
+                        })
+
+                    def on_task_done(task, review):
+                        event_queue.put({
+                            "type": "task_done",
+                            "task_id": task.id,
+                            "title": task.title,
+                            "success": review.success,
+                            "confidence": task.confidence,
+                            "summary": review.result.summary if review.result else "",
+                        })
+
+                    def on_info(msg):
+                        event_queue.put({
+                            "type": "info",
+                            "message": msg,
+                        })
+
+                    def on_agent_start(name, wave_idx, total_waves):
+                        event_queue.put({
+                            "type": "agent_start",
+                            "agent": name,
+                            "wave": wave_idx,
+                        })
+
+                    def on_agent_done(result):
+                        event_queue.put({
+                            "type": "agent_done",
+                            "agent": result.agent_name,
+                            "success": result.success,
+                            "duration": result.duration,
+                        })
+
+                    try:
+                        # Send initial project state
+                        from ..project import _project_to_dict
+                        await ws.send_json({
+                            "type": "project_state",
+                            "project": _project_to_dict(proj),
+                            "progress": proj.progress,
+                            "task_counts": proj.task_counts,
+                        })
+
+                        from ..manager import run_project as _run_project
+
+                        loop = asyncio.get_event_loop()
+                        run_task = loop.run_in_executor(
+                            None,
+                            lambda: _run_project(
+                                proj,
+                                on_task_start=on_task_start,
+                                on_task_done=on_task_done,
+                                on_info=on_info,
+                                on_agent_start=on_agent_start,
+                                on_agent_done=on_agent_done,
+                            ),
+                        )
+                        active_project_run["task"] = run_task
+
+                        # Drain queue while run_project executes in thread
+                        while not run_task.done():
+                            await asyncio.sleep(0.3)
+                            while not event_queue.empty():
+                                try:
+                                    evt = event_queue.get_nowait()
+                                    await ws.send_json(evt)
+                                except Exception:
+                                    pass
+
+                        # Drain remaining events
+                        while not event_queue.empty():
+                            try:
+                                evt = event_queue.get_nowait()
+                                await ws.send_json(evt)
+                            except Exception:
+                                pass
+
+                        result_proj = run_task.result()
+
+                        # Send final state
+                        await ws.send_json({
+                            "type": "project_complete",
+                            "project": _project_to_dict(result_proj),
+                            "progress": result_proj.progress,
+                            "task_counts": result_proj.task_counts,
+                            "status": result_proj.status,
+                        })
+
+                    except Exception as e:
+                        logger.error("Project run error: %s", e)
+                        await ws.send_json({"type": "error", "message": str(e)})
+
+                    active_project_run["task"] = None
+
+                elif data["type"] == "project_cancel":
+                    active_project_run["cancel"] = True
+
+        except WebSocketDisconnect:
+            active_project_run["cancel"] = True
+
     # ─── Helpers ───
 
     def _kill_active_processes(processes: list):

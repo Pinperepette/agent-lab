@@ -392,5 +392,308 @@ def web(port, teams_dir, host):
     uvicorn.run(app, host=host, port=port, log_level="warning")
 
 
+@main.command()
+@click.argument("goal")
+@click.option("--model", default="sonnet", help="Model for explorer")
+@click.option("--work-dir", default=".", type=click.Path(exists=True))
+@click.option(
+    "--permission-mode",
+    type=click.Choice(["default", "plan", "auto", "bypassPermissions"]),
+    default="default",
+)
+def explore(goal, model, work_dir, permission_mode):
+    """Explore ideas for a goal without executing anything.
+
+    Proposes concrete task ideas using creative analysis.
+    Does NOT create a project or execute any code.
+
+    Examples:
+      agent-lab explore "Improve API performance and reliability"
+      agent-lab explore "Add user authentication to this app"
+    """
+    from .explorer import explore_goal as _explore
+
+    console.print(f"\n  [bold]Exploring:[/bold] {goal}\n")
+    console.print("  [dim]Analyzing codebase and generating ideas...[/dim]\n")
+
+    ideas = _explore(
+        goal,
+        context={},
+        work_dir=work_dir,
+        model=model,
+        permission_mode=permission_mode,
+    )
+
+    if not ideas:
+        console.print("  [yellow]No ideas generated.[/yellow]")
+        return
+
+    console.print(f"  [bold]Ideas ({len(ideas)}):[/bold]\n")
+    for i, idea in enumerate(ideas, 1):
+        console.print(f"  [bold cyan]{i}. {idea['title']}[/bold cyan]")
+        console.print(f"     {idea['description']}")
+        if idea.get("rationale"):
+            console.print(f"     [dim]Why: {idea['rationale']}[/dim]")
+        adapter = idea.get("suggested_adapter_type", "code")
+        console.print(f"     [dim]Adapter: {adapter}[/dim]")
+        console.print()
+
+    console.print("  [dim]To execute these ideas, use:[/dim]")
+    console.print(f"  [dim]  agent-lab project start \"{goal}\" --mode hybrid[/dim]\n")
+
+
+@main.group()
+def project():
+    """Manage multi-task projects."""
+    pass
+
+
+@project.command()
+@click.argument("goal")
+@click.option("--name", default=None, help="Project name (auto-generated if not set)")
+@click.option("--model", default="sonnet", help="Model for agents")
+@click.option("--work-dir", default=".", type=click.Path(exists=True))
+@click.option(
+    "--permission-mode",
+    type=click.Choice(["default", "plan", "auto", "bypassPermissions"]),
+    default="default",
+)
+@click.option("--yes", is_flag=True, help="Skip task confirmation")
+@click.option("--budget", default=0, type=int, help="Total token budget (0=unlimited)")
+@click.option("--mode", type=click.Choice(["strict", "hybrid", "explore"]), default="strict", help="Exploration mode")
+def start(goal, name, model, work_dir, permission_mode, yes, budget, mode):
+    """Start a new multi-task project.
+
+    Decomposes a high-level goal into tasks and executes them sequentially.
+
+    Examples:
+      agent-lab project start "Fix failing tests and add input validation"
+      agent-lab project start "Refactor auth module" --name auth-refactor
+    """
+    from .manager import run_project as _run_project, decompose_goal
+    from .project import Project, ProjectConfig, save_project
+
+    if not name:
+        # Generate name from goal
+        name = goal[:40].strip().lower()
+        import re
+        name = re.sub(r'[^a-z0-9]+', '-', name).strip('-')
+
+    config = ProjectConfig(
+        model=model,
+        permission_mode=permission_mode,
+        budget_tokens_total=budget,
+        mode=mode,
+    )
+
+    proj = Project(name=name, goal=goal, work_dir=work_dir, config=config)
+
+    console.print(f"\n  [bold]Project:[/bold] {proj.name}")
+    console.print(f"  [bold]Goal:[/bold] {goal}")
+    if mode != "strict":
+        console.print(f"  [bold]Mode:[/bold] {mode}")
+    console.print()
+
+    # Explore-only mode: just print ideas and exit
+    if mode == "explore":
+        from .explorer import explore_goal as _explore
+        console.print("  [dim]Exploring ideas...[/dim]")
+        ideas = _explore(goal, proj.context, work_dir, model=model, permission_mode=permission_mode)
+        if not ideas:
+            console.print("  [yellow]No ideas generated.[/yellow]")
+            return
+        console.print(f"\n  [bold]Ideas ({len(ideas)}):[/bold]")
+        for i, idea in enumerate(ideas, 1):
+            console.print(f"\n    [bold cyan]{i}. {idea['title']}[/bold cyan]")
+            console.print(f"       {idea['description']}")
+            if idea.get("rationale"):
+                console.print(f"       [dim]Why: {idea['rationale']}[/dim]")
+            console.print(f"       [dim]Adapter: {idea.get('suggested_adapter_type', 'code')}[/dim]")
+        console.print()
+        return
+
+    # For strict and hybrid: let run_project handle decomposition (hybrid runs explorer internally)
+    if mode == "strict":
+        console.print("  [dim]Decomposing goal into tasks...[/dim]")
+        proj.tasks = decompose_goal(goal, work_dir, model=model, permission_mode=permission_mode)
+        save_project(proj)
+
+        console.print(f"\n  [bold]Tasks ({len(proj.tasks)}):[/bold]")
+        for t in proj.tasks:
+            deps = f" [dim](after: {', '.join(t.depends_on)})[/dim]" if t.depends_on else ""
+            console.print(f"    [{t.id}] {t.title}{deps}")
+        console.print()
+
+    if not yes:
+        if mode == "hybrid":
+            console.print("  [dim]Hybrid mode: will explore ideas, validate, then execute.[/dim]")
+        if not click.confirm("  Proceed?"):
+            console.print("[dim]Aborted. Project saved — resume with: "
+                         f"agent-lab project resume {proj.name}[/dim]")
+            return
+
+    _run_project(
+        proj,
+        on_task_start=lambda t: console.print(
+            f"\n  [bold cyan]>>> Task {t.id}:[/bold cyan] {t.title}"
+        ),
+        on_task_done=lambda t, r: console.print(
+            f"  [{'green' if r.success else 'red'}]"
+            f"{'DONE' if r.success else 'FAILED'}[/] {t.title}"
+        ),
+        on_info=print_info,
+        on_agent_start=print_agent_start,
+        on_agent_done=print_agent_done,
+    )
+
+    # Final summary
+    console.print(f"\n  [bold]{'='*50}[/bold]")
+    console.print(f"  [bold]Project '{proj.name}': "
+                 f"[{'green' if proj.status == 'completed' else 'red'}]"
+                 f"{proj.status.upper()}[/][/bold]")
+    for t in proj.tasks:
+        status_color = "green" if t.status == "done" else "red" if t.status == "failed" else "yellow"
+        mark = "v" if t.status == "done" else "x" if t.status == "failed" else "?"
+        conf = ""
+        if t.confidence > 0:
+            conf_color = "green" if t.confidence >= 0.8 else "yellow" if t.confidence >= 0.5 else "red"
+            conf = f" [{conf_color}]{t.confidence:.0%}[/]"
+        cost = ""
+        if t.result and t.result.tokens_used:
+            cost = f" [dim](~{t.result.tokens_used:,} tokens)[/dim]"
+        console.print(f"    [{status_color}]{mark}[/] {t.title}{conf}{cost}")
+    console.print(f"\n  [dim]Total: ~{proj.total_tokens:,} tokens, {proj.total_duration:.1f}s[/dim]")
+    console.print()
+
+
+@project.command()
+@click.argument("name")
+@click.option("--work-dir", default=".", type=click.Path(exists=True))
+def resume(name, work_dir):
+    """Resume an existing project from where it left off.
+
+    Example: agent-lab project resume auth-refactor
+    """
+    from .manager import run_project as _run_project
+    from .project import load_project
+
+    proj = load_project(name, work_dir)
+    if not proj:
+        console.print(f"[red]Project '{name}' not found[/red]")
+        sys.exit(1)
+
+    if proj.status == "completed":
+        console.print(f"[green]Project '{name}' is already completed[/green]")
+        return
+
+    console.print(f"\n  [bold]Resuming project:[/bold] {proj.name}")
+    console.print(f"  [bold]Goal:[/bold] {proj.goal}")
+    done = sum(1 for t in proj.tasks if t.status == "done")
+    console.print(f"  [bold]Progress:[/bold] {done}/{len(proj.tasks)} tasks done")
+    console.print()
+
+    _run_project(
+        proj,
+        on_task_start=lambda t: console.print(
+            f"\n  [bold cyan]>>> Task {t.id}:[/bold cyan] {t.title}"
+        ),
+        on_task_done=lambda t, r: console.print(
+            f"  [{'green' if r.success else 'red'}]"
+            f"{'DONE' if r.success else 'FAILED'}[/] {t.title}"
+        ),
+        on_info=print_info,
+        on_agent_start=print_agent_start,
+        on_agent_done=print_agent_done,
+    )
+
+    console.print(f"\n  [bold]Project '{proj.name}': "
+                 f"[{'green' if proj.status == 'completed' else 'red'}]"
+                 f"{proj.status.upper()}[/][/bold]")
+
+
+@project.command()
+@click.argument("name", required=False)
+@click.option("--work-dir", default=".", type=click.Path(exists=True))
+def status(name, work_dir):
+    """Show project status. If no name given, lists all projects.
+
+    Examples:
+      agent-lab project status
+      agent-lab project status auth-refactor
+    """
+    from .project import list_projects, load_project
+
+    if not name:
+        # List all projects
+        projects = list_projects(work_dir)
+        if not projects:
+            console.print("[dim]No projects found.[/dim]")
+            return
+
+        console.print(f"\n  [bold]Projects ({len(projects)}):[/bold]")
+        for p in projects:
+            status_color = (
+                "green" if p["status"] == "completed"
+                else "red" if p["status"] == "failed"
+                else "yellow"
+            )
+            console.print(
+                f"    [{status_color}]{p['status']:>10}[/]  "
+                f"[bold]{p['name']}[/bold]  "
+                f"{p['tasks_done']}/{p['tasks_total']} tasks  "
+                f"[dim]{p['goal'][:50]}[/dim]"
+            )
+        console.print()
+        return
+
+    proj = load_project(name, work_dir)
+    if not proj:
+        console.print(f"[red]Project '{name}' not found[/red]")
+        sys.exit(1)
+
+    status_color = (
+        "green" if proj.status == "completed"
+        else "red" if proj.status == "failed"
+        else "yellow"
+    )
+    console.print(f"\n  [bold]Project:[/bold] {proj.name}")
+    console.print(f"  [bold]Status:[/bold] [{status_color}]{proj.status}[/]")
+    console.print(f"  [bold]Goal:[/bold] {proj.goal}")
+    console.print(f"  [bold]Created:[/bold] {proj.created_at}")
+    console.print(f"  [bold]Updated:[/bold] {proj.updated_at}")
+
+    if proj.tasks:
+        console.print(f"\n  [bold]Tasks ({len(proj.tasks)}):[/bold]")
+        for t in proj.tasks:
+            status_color = (
+                "green" if t.status == "done"
+                else "red" if t.status == "failed"
+                else "cyan" if t.status == "running"
+                else "dim"
+            )
+            mark = (
+                "v" if t.status == "done"
+                else "x" if t.status == "failed"
+                else ">" if t.status == "running"
+                else "-"
+            )
+            summary = ""
+            if t.result and t.result.summary:
+                summary = f" [dim]— {t.result.summary[:60]}[/dim]"
+            deps = f" [dim](after: {', '.join(t.depends_on)})[/dim]" if t.depends_on else ""
+            console.print(f"    [{status_color}]{mark}[/] [{t.id}] {t.title}{deps}{summary}")
+
+    if proj.history:
+        console.print(f"\n  [bold]Executions ({len(proj.history)}):[/bold]")
+        for rec in proj.history[-5:]:  # Show last 5
+            met = "[green]MET[/green]" if rec.goals_met else "[red]NOT MET[/red]"
+            console.print(f"    {rec.task_id} — {met} ({rec.iterations} iters, {rec.duration:.1f}s)")
+
+    if proj.context.get("files_touched"):
+        console.print(f"\n  [bold]Files touched:[/bold] {', '.join(proj.context['files_touched'][:10])}")
+
+    console.print()
+
+
 if __name__ == "__main__":
     main()
