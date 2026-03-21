@@ -11,11 +11,20 @@ pip install -e .
 # With Web UI
 pip install -e ".[web]"
 
-# With dev/test dependencies
-pip install -e ".[dev]"
+# With internet access for agents (search, fetch, scrape, API calls)
+pip install -e ".[internet]"
+
+# Everything
+pip install -e ".[web,internet,dev]"
 ```
 
 Requires [Claude Code](https://docs.anthropic.com/en/docs/claude-code) installed and configured (`claude` available in PATH).
+
+For internet-enabled research, optionally run [SearXNG](https://github.com/searxng/searxng) in Docker for web search:
+
+```bash
+docker run -d --name searxng -p 8888:8080 searxng/searxng
+```
 
 ## Quick Start
 
@@ -200,10 +209,13 @@ agent-lab auto "fix the failing tests"                    # default: mode fix
 agent-lab auto "add email validation" --mode build        # design + implement + test
 agent-lab auto "review ./src for security" --mode review  # multi-aspect review
 agent-lab auto "add tests for auth module" --mode test    # write and fix tests
+agent-lab auto "research Python API security" --mode research  # web research with internet
 agent-lab auto "fix bug" --model haiku                    # use haiku to save tokens
 ```
 
-Modes: `fix` (default), `build`, `review`, `test`.
+Modes: `fix` (default), `build`, `review`, `test`, `research`.
+
+The `research` mode gives agents internet access — they can search the web, fetch pages, call APIs, and download files. Requires `pip install -e ".[internet]"` and optionally SearXNG for search.
 
 ### `agent-lab metrics`
 
@@ -432,6 +444,37 @@ agents:
 Priorities: `critical` > `high` > `normal` > `low`
 
 When budget runs low, Agent Lab suggests model downgrades (opus -> sonnet -> haiku) and skips agents if budget is exhausted.
+
+### Internet Tools (Web Search, Fetch, Scrape, API)
+
+Agents can access the internet for research tasks. Install with `pip install -e ".[internet]"`.
+
+Available tools (agents call via Bash):
+
+```bash
+# Search the web (uses SearXNG local or DuckDuckGo fallback)
+python -c "from agent_lab.web_tools import search; print(search('your query'))"
+
+# Fetch and read a web page (extracts text, removes scripts/nav)
+python -c "from agent_lab.web_tools import fetch; print(fetch('https://docs.python.org/'))"
+
+# Scrape with CSS selectors
+python -c "from agent_lab.web_tools import scrape; print(scrape('https://example.com', 'h1,p'))"
+
+# REST API calls
+python -c "from agent_lab.web_tools import api_call; print(api_call('GET', 'https://api.github.com/repos/user/repo'))"
+
+# Download files
+python -c "from agent_lab.web_tools import download; print(download('https://example.com/data.csv', 'data.csv'))"
+```
+
+For best search results, run SearXNG in Docker:
+
+```bash
+docker run -d --name searxng -p 8888:8080 searxng/searxng
+```
+
+The `research` mode in `agent-lab auto` automatically gives agents internet access.
 
 ### Execution Replay (Full Trace)
 
@@ -756,6 +799,8 @@ agent_lab/
   manager.py           # management loop: decompose -> execute -> review
   explorer.py          # creative idea generation + follow-up tasks
   adapters.py          # domain-specific validation (code/web/data/content)
+  web_tools.py         # internet access: search, fetch, scrape, API, download
+  web_tools_presets.py # pre-built tool definitions for agents
   web/
     app.py             # FastAPI + WebSocket (teams + projects)
     api_models.py      # Pydantic schemas
@@ -774,6 +819,7 @@ tests/
   test_manager.py      # management layer tests
   test_explorer.py     # explorer + follow-up tests
   test_adapters.py     # domain adapter tests
+  test_web_tools.py    # internet tools tests
 ```
 
 ---

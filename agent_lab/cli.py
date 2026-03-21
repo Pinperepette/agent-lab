@@ -217,7 +217,7 @@ def worker(config_file, task, work_dir, permission_mode):
 
 @main.command()
 @click.argument("task")
-@click.option("--mode", type=click.Choice(["fix", "review", "build", "test"]), default="fix", help="What to do")
+@click.option("--mode", type=click.Choice(["fix", "review", "build", "test", "research"]), default="fix", help="What to do")
 @click.option("--model", default="sonnet", help="Model for workers")
 @click.option(
     "--permission-mode",
@@ -231,6 +231,7 @@ def auto(task, mode, model, permission_mode):
       agent-lab auto "fix the failing tests"
       agent-lab auto "add input validation to the API" --mode build
       agent-lab auto "review this codebase for security issues" --mode review
+      agent-lab auto "research Python API security best practices" --mode research
     """
     from .runtime import run_team_adaptive
 
@@ -286,6 +287,19 @@ def auto(task, mode, model, permission_mode):
             "agents": [
                 {"name": "controller", "role": "Decide what tests to write and run", "mode": "report", "model": model, "effort": "low"},
                 {"name": "test-writer", "role": "Write and run tests, fix any failures", "mode": "code", "model": model},
+            ],
+        },
+        "research": {
+            "name": "auto-research",
+            "strategy": "adaptive",
+            "system_agents": {"controller": "controller"},
+            "goals": [{"type": "state_not_empty", "key": "research_complete"}],
+            "stop": {"max_iterations": 5, "max_duration": 600},
+            "shared_state": {"findings": [], "sources": [], "research_complete": None},
+            "agents": [
+                {"name": "controller", "role": "Plan the research: what to search, what sources to check, what to analyze", "mode": "report", "model": model, "effort": "medium"},
+                {"name": "researcher", "role": "Search the web, fetch pages, read documentation, and collect findings. You have internet access via Bash commands: python -c \"from agent_lab.web_tools import search; print(search('your query'))\" and python -c \"from agent_lab.web_tools import fetch; print(fetch('url'))\" and python -c \"from agent_lab.web_tools import api_call; print(api_call('GET', 'url'))\"", "mode": "code", "model": model},
+                {"name": "writer", "role": "Synthesize research findings into a clear, structured report. Write the report to a file.", "mode": "code", "model": model},
             ],
         },
     }
